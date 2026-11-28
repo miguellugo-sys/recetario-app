@@ -384,7 +384,7 @@ const parsearFichaTecnicaPDF = (lineas, nombreArchivo = '') => {
 
   let nombreReceta = nombreArchivo
     .replace(/\.pdf$/i, '')
-    .replace(/^ficha\s*t[eé]cnica\s*[-–:]?\s*/i, '')
+    .replace(/^ficha\s*t[eé]cnica(\s*e\s*i\+d)?\s*[-–:]?\s*/i, '')
     .trim();
 
   const idxPartidaHeader = lineas.findIndex(l => /\bPARTIDA\b/i.test(l));
@@ -416,12 +416,15 @@ const parsearFichaTecnicaPDF = (lineas, nombreArchivo = '') => {
     if (regexAl.test(textoCompleto)) alergenosDetectados.push(al);
   });
 
+  const matchServicio = textoCompleto.match(/(-?\d+\s*°?\s*C\s*\/?\s*PASE\s*-?\d+\s*°?\s*C)/i);
   const matchTipo = textoCompleto.match(/(HELADO\s+PACOJET|SORBETE|GANACHE|EMULSI[OÓ]N|GEL|BIZCOCHO|MOUSSE|SALSA|BASE)[^\n]*/i);
-  if (matchTipo) tipo = matchTipo[0].slice(0, 55).trim();
+  const baseTipo = matchTipo ? matchTipo[0].slice(0, 45).trim() : '';
+  tipo = [baseTipo, matchServicio ? matchServicio[1].replace(/\s+/g, ' ').trim() : ''].filter(Boolean).join(' · ');
 
   const regexEncabezadoBloque = /^(?:(.+?)\s+)?RENDIMIENTO\s*:\s*([\d.,]+)\s*(GR|G|KG|ML|L|LT|PAX|PZ|PORCI[OÓ]N|UNID\w*)?/i;
   const regexIngredienteLinea = /^([\d]+(?:[.,]\d+)?)\s*(GR|G|KG|ML|L|LT|PAX|PZ|CDA|CDTA|PIZCA|MANOJO|PORCI[OÓ]N)\b\s*(.+)$/i;
-  const regexIgnorarPie = /^(DOCUMENTO\s+T[EÉ]CNICO|TECH\s+BY|V\d+\.\d+|P[AÁ]GINA\s+\d+)/i;
+  const regexIngredienteInvertido = /^(.+?)\s+([\d]+(?:[.,]\d+)?)\s*(GR|G|KG|ML|L|LT|PAX|PZ|CDA|CDTA|PIZCA|MANOJO|PORCI[OÓ]N)$/i;
+  const regexIgnorarPie = /^(DOCUMENTO\s+T[EÉ]CNICO|TECH\s+BY|V\d+\.\d+|P[AÁ]GINA\s+\d+|PAGE\s+\d+\s+OF)/i;
 
   const indicesBloques = [];
   for (let i = 0; i < lineas.length; i++) {
@@ -441,6 +444,7 @@ const parsearFichaTecnicaPDF = (lineas, nombreArchivo = '') => {
   }
 
   const bloques = [];
+  const notasAnexo = [];
 
   if (indicesBloques.length > 0) {
     for (let b = 0; b < indicesBloques.length; b++) {
@@ -462,15 +466,22 @@ const parsearFichaTecnicaPDF = (lineas, nombreArchivo = '') => {
           continue;
         }
 
+        if (/^(1\.\s*PAR[ÁA]METROS|2\.\s*RENDIMIENTO|3\.\s*MATRIZ|ANEXO\s+T[ÉE]CNICO)/i.test(lin)) {
+          notasAnexo.push(lin);
+          continue;
+        }
+
         const mIng = lin.match(regexIngredienteLinea);
-        if (!enProcedimiento && mIng) {
-          const cant = parseFloat(mIng[1].replace(',', '.')) || 0;
-          const uni = window.sanitizarUnidad(mIng[2]);
-          const nomIng = mIng[3].trim();
+        const mIngInv = !mIng ? lin.match(regexIngredienteInvertido) : null;
+
+        if (!enProcedimiento && (mIng || mIngInv)) {
+          const cant = parseFloat((mIng ? mIng[1] : mIngInv[2]).replace(',', '.')) || 0;
+          const uni = window.sanitizarUnidad(mIng ? mIng[2] : mIngInv[3]);
+          const nomIng = (mIng ? mIng[3] : mIngInv[1]).trim();
           if (!/PESO\s+ESTIMADO/i.test(nomIng)) {
             ingredientes.push({ nombre: nomIng, cantidad: cant, unidad: uni });
           }
-        } else if (!enProcedimiento && ingredientes.length > 0 && lin.length < 55 && !/[.;:]/.test(lin)) {
+        } else if (!enProcedimiento && ingredientes.length > 0 && lin.length < 60 && !/[.;:]/.test(lin)) {
           const ultimo = ingredientes[ingredientes.length - 1];
           ultimo.nombre = `${ultimo.nombre} (${lin})`;
         } else {
@@ -499,7 +510,7 @@ const parsearFichaTecnicaPDF = (lineas, nombreArchivo = '') => {
           cantidad: parseFloat(mIng[1].replace(',', '.')) || 0,
           unidad: window.sanitizarUnidad(mIng[2])
         });
-      } else if (lin.length > 25) {
+      } else if (lin.length > 20) {
         lineasProc.push(lin);
       }
     }
@@ -510,6 +521,22 @@ const parsearFichaTecnicaPDF = (lineas, nombreArchivo = '') => {
       ingredientes,
       procedimiento: lineasProc.join('\n')
     });
+  }
+
+  // Capturar información técnica extra (anexo I+D, mermas, parámetros PAC/POD, caducidad, etc.)
+  const lineasExtra = lineas.filter(l => {
+    if (!l || regexIgnorarPie.test(l)) return false;
+    return /(PAC|POD|MG\b|S[ÓO]LIDOS|REFRACT[ÓO]METRO|°BX|PH\b|MERMA|PESO\s+BRUTO|PESO\s+NETO|CADUCIDAD|ENVASE|MANTECADORA|ENCAPSULADO|ANEXO\s+T[ÉE]CNICO|MATRIZ\s+F[ÍI]SICO)/i.test(l);
+  });
+
+  if (lineasExtra.length > 0) {
+    const resumenAnexo = lineasExtra.join(' · ').replace(/\s+/g, ' ').trim();
+    if (bloques.length > 0) {
+      const ultimo = bloques[bloques.length - 1];
+      if (!ultimo.procedimiento.includes(resumenAnexo.slice(0, 60))) {
+        ultimo.procedimiento = `${ultimo.procedimiento}\n\n[DATOS TÉCNICOS Y ANEXO I+D]: ${resumenAnexo}`.trim();
+      }
+    }
   }
 
   const ultimoBloque = bloques[bloques.length - 1] || { rendimiento: 1000, unidad: 'Gr' };
@@ -526,119 +553,6 @@ const parsearFichaTecnicaPDF = (lineas, nombreArchivo = '') => {
     temporada: [],
     bloques
   };
-};
-
-const procesarDocumentoReceta = async (file) => {
-  const esPDF = file.name.toLowerCase().endsWith('.pdf') || file.type === 'application/pdf';
-  if (esPDF) {
-    const lineas = await extraerLineasDePDF(file);
-    if (lineas.join(' ').trim().length > 30) {
-      return parsearFichaTecnicaPDF(lineas, file.name);
-    }
-  }
-
-  const base64String = await new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(reader.result.split(',')[1]);
-    reader.onerror = reject;
-    reader.readAsDataURL(file);
-  });
-
-  const mimeType = file.type || (esPDF ? 'application/pdf' : 'image/jpeg');
-  const promptIA = `Extrae esta receta culinaria en JSON exacto: {"nombre":"","rendimiento_base":1000,"unidad_base":"Gr","sucursal":"Le Chique","partida":"POSTRES","tipo":"","alergenos":[],"bloques":[{"nombre":"","rendimiento":1000,"unidad":"Gr","procedimiento":"","ingredientes":[{"nombre":"","cantidad":0,"unidad":"Gr"}]}]}`;
-
-  const consultarGemini = httpsCallable(functions, 'consultarGemini');
-  const respuesta = await consultarGemini({
-    payload: {
-      contents: [{ parts: [{ text: promptIA }, { inline_data: { mime_type: mimeType, data: base64String } }] }],
-      generationConfig: { response_mime_type: "application/json" }
-    }
-  });
-  return JSON.parse(respuesta.data.candidates[0].content.parts[0].text);
-};
-
-window.notificarEnLista = (mensaje, tipo = 'info') => {
-  const banner = document.getElementById('estado-carga-lista');
-  if (!banner) return alert(mensaje);
-  const estilos = {
-    info: 'bg-zinc-50 text-zinc-700 border-zinc-200',
-    exito: 'bg-green-50 text-green-800 border-green-200',
-    error: 'bg-rose-50 text-rose-900 border-rose-200'
-  };
-  banner.className = `mb-4 p-3 rounded-sm text-xs font-bold uppercase tracking-wider border ${estilos[tipo]}`;
-  banner.innerText = mensaje;
-  banner.classList.remove('hidden');
-  if (tipo !== 'info') setTimeout(() => banner.classList.add('hidden'), 6000);
-};
-
-const registrarObjetoRecetaEnBD = async (r, fechaStr, autor) => {
-  if (!r || !r.nombre) return false;
-  const id = r.id || window.generarSlugId(r.nombre);
-  const sucursalDefault = (window.perfilUsuario && window.perfilUsuario.sucursal !== 'TODAS')
-    ? window.perfilUsuario.sucursal
-    : 'Le Chique';
-
-  const bloquesLimpios = (r.bloques || []).map(b => ({
-    nombre: b.nombre || 'Preparación Base',
-    rendimiento: parseFloat(b.rendimiento) || parseFloat(r.rendimiento_base) || 1,
-    unidad: window.sanitizarUnidad(b.unidad || r.unidad_base),
-    procedimiento: b.procedimiento || '',
-    ingredientes: (b.ingredientes || []).map(ing => ({
-      nombre: ing.nombre,
-      cantidad: parseFloat(ing.cantidad) || 0,
-      unidad: window.sanitizarUnidad(ing.unidad)
-    }))
-  }));
-
-  await setDoc(doc(db, 'recetas', id), {
-    id,
-    nombre: r.nombre,
-    fotoUrl: r.fotoUrl || null,
-    rendimiento_base: parseFloat(r.rendimiento_base) || 1,
-    unidad_base: window.sanitizarUnidad(r.unidad_base),
-    sucursal: r.sucursal || sucursalDefault,
-    partida: r.partida || 'POSTRES',
-    tipo: r.tipo || '',
-    alergenos: Array.isArray(r.alergenos) ? r.alergenos : [],
-    temporada: Array.isArray(r.temporada) ? r.temporada : [],
-    bloques: bloquesLimpios,
-    auditoria: { modificado_por: autor, fecha: fechaStr }
-  });
-  return true;
-};
-
-window.procesarArchivoReceta = async (event) => {
-  const archivos = Array.from(event.target.files || []);
-  if (archivos.length === 0) return;
-
-  window.notificarEnLista(`⏳ Leyendo ${archivos.length} archivo(s)...`, 'info');
-  const fechaStr = window.obtenerFechaActual();
-  const autor = (window.usuarioActual && window.usuarioActual.email) ? window.usuarioActual.email : 'Admin';
-  let totalGuardadas = 0;
-
-  try {
-    for (const file of archivos) {
-      const esJSON = file.name.toLowerCase().endsWith('.json') || file.type === 'application/json';
-      if (esJSON) {
-        const texto = await file.text();
-        const contenido = JSON.parse(texto);
-        const lista = Array.isArray(contenido) ? contenido : [contenido];
-        for (const r of lista) {
-          if (await registrarObjetoRecetaEnBD(r, fechaStr, autor)) totalGuardadas++;
-        }
-      } else {
-        const recetaExtraida = await procesarDocumentoReceta(file);
-        if (await registrarObjetoRecetaEnBD(recetaExtraida, fechaStr, autor)) totalGuardadas++;
-      }
-    }
-    await window.obtenerRecetasDeFirebase();
-    window.notificarEnLista(`✅ ${totalGuardadas} receta(s) registrada(s) correctamente en el sistema`, 'exito');
-  } catch (error) {
-    console.error('Error procesando archivo:', error);
-    window.notificarEnLista(`❌ No se pudo leer el archivo (${error.message || 'formato inválido'}).`, 'error');
-  } finally {
-    event.target.value = '';
-  }
 };
 
 window.procesarArchivoJSON = window.procesarArchivoReceta;
