@@ -31,55 +31,6 @@ let blockCounter = 0;
 const MESES_LISTA = ["ENE", "FEB", "MAR", "ABR", "MAY", "JUN", "JUL", "AGO", "SEP", "OCT", "NOV", "DIC"];
 const UNIDADES_VALIDAS = ["Gr", "Kg", "Ml", "L", "Pax", "Porción", "Pz", "Cda", "Cdta", "Pizca", "Manojo"];
 
-const RECETA_PLATANO_NEGRO_INICIAL = {
-  id: "helado-platano-negro-ml",
-  nombre: "Helado de Plátano Negro",
-  fotoUrl: null,
-  rendimiento_base: 1000,
-  unidad_base: "Gr",
-  sucursal: "Le Chique",
-  partida: "POSTRES",
-  tipo: "HELADO PACOJET (-18°C / PASE -14°C)",
-  alergenos: ["Lácteos"],
-  temporada: [],
-  bloques: [
-    {
-      nombre: "BASE DE PLÁTANO ASADO",
-      rendimiento: 300,
-      unidad: "Gr",
-      ingredientes: [
-        { nombre: "PLÁTANO TABASCO MUY MADURO (Pulpa limpia, piel moteada negra)", cantidad: 350, unidad: "Gr" },
-        { nombre: "MANTEQUILLA SIN SAL (Fundida)", cantidad: 12, unidad: "Gr" },
-        { nombre: "ZUMO DE LIMÓN (Colado)", cantidad: 6, unidad: "Gr" }
-      ],
-      procedimiento: "Mezclar el plátano troceado con la mantequilla fundida y asar en bandeja a 185°C durante 16 min sin dorar en exceso para concentrar ésteres de plátano maduro. Triturar en caliente con el zumo de limón hasta obtener puré fino y pesar 300 gr netos (reduce por asado de 368 gr a 300 gr netos)."
-    },
-    {
-      nombre: "HELADO DE PLÁTANO NEGRO",
-      rendimiento: 1000,
-      unidad: "Gr",
-      ingredientes: [
-        { nombre: "LECHE ENTERA", cantidad: 385, unidad: "Gr" },
-        { nombre: "BASE DE PLÁTANO ASADO (Elaboración anterior)", cantidad: 300, unidad: "Gr" },
-        { nombre: "NATA 35% MG", cantidad: 135, unidad: "Gr" },
-        { nombre: "DEXTROSA", cantidad: 48, unidad: "Gr" },
-        { nombre: "SACAROSA", cantidad: 40, unidad: "Gr" },
-        { nombre: "GLUCOSA ATOMIZADA DE 38", cantidad: 32, unidad: "Gr" },
-        { nombre: "LECHE EN POLVO DESCREMADA (Dosis baja de opacidad)", cantidad: 22, unidad: "Gr" },
-        { nombre: "AZÚCAR INVERTIDO (Trimoline)", cantidad: 18, unidad: "Gr" },
-        { nombre: "MANTECA DE CACAO DESODORIZADA (Fundida a 45°C, encapsula pigmento)", cantidad: 8, unidad: "Gr" },
-        { nombre: "CACAO NEGRO ALCALINIZADO (Elimina subtono gris sin sabor a cacao)", cantidad: 4, unidad: "Gr" },
-        { nombre: "NEUTRO CREMA (Estabilizante)", cantidad: 3.5, unidad: "Gr" },
-        { nombre: "CARBÓN ACTIVADO DE COCO (Micronizado, 0.22% exacto, no mancha)", cantidad: 2.2, unidad: "Gr" },
-        { nombre: "PASTA DE VAINILLA (O pulpa de vaina)", cantidad: 1.5, unidad: "Gr" },
-        { nombre: "SAL FINA", cantidad: 0.5, unidad: "Gr" },
-        { nombre: "HABA TONKA (Rallada fina al momento)", cantidad: 0.3, unidad: "Gr" }
-      ],
-      procedimiento: "Dispersar primero con túrmix el carbón activado y el cacao negro en la manteca de cacao fundida (45°C) junto con 50 gr de nata tibia hasta lograr una pasta brillante sin partículas libres. Calentar leche, resto de nata, azúcar invertido, vainilla y haba tonka; a 40°C añadir en lluvia sacarosa, dextrosa, glucosa, leche en polvo, sal y neutro mezclados en seco. Llevar a 85°C por 2 min, emulsionar con la pasta negra y la base de plátano asado en Thermomix 1 min a máxima velocidad, abatir a 4°C, madurar 12 h y congelar en vasos a -18°C mínimo 24 h antes de turbinar.\n\nDosificar 700 gr por vaso Pacojet.\nPAC: 32.0 | POD: 18.1 | MG: 7.9% | SÓLIDOS: 35.9% | PIGMENTO LIBRE: 0% (Encapsulado)."
-    }
-  ]
-};
-
 const asegurarPDFJS = async () => {
   if (!window.pdfjsLib) {
     await new Promise((resolve, reject) => {
@@ -237,7 +188,6 @@ window.registrarCuenta = async () => {
 
 window.cerrarSesion = () => signOut(auth);
 
-// Ejecutar acciones pendientes si el usuario hizo clic antes de que terminara de cargar el módulo
 if (Array.isArray(window._colaAcciones) && window._colaAcciones.length > 0) {
   const pendientes = [...window._colaAcciones];
   window._colaAcciones = [];
@@ -315,16 +265,6 @@ onAuthStateChanged(auth, async (user) => {
     }
 
     try {
-      if (perfil.rol === 'SuperAdmin') {
-        const refPlatano = doc(db, 'recetas', RECETA_PLATANO_NEGRO_INICIAL.id);
-        const snapPlatano = await getDoc(refPlatano);
-        if (!snapPlatano.exists()) {
-          await setDoc(refPlatano, {
-            ...RECETA_PLATANO_NEGRO_INICIAL,
-            auditoria: { modificado_por: user.email, fecha: window.obtenerFechaActual() }
-          });
-        }
-      }
       await window.obtenerRecetasDeFirebase();
       const contEditor = document.getElementById('contenedor-bloques-editor');
       if (contEditor && contEditor.children.length === 0) {
@@ -342,7 +282,7 @@ onAuthStateChanged(auth, async (user) => {
 });
 
 // ============================================================================
-// EXTRACTOR DE PDF EN NAVEGADOR
+// EXTRACTOR DE PDF EN NAVEGADOR (ABSORBE FICHA TÉCNICA COMPLETA + I+D)
 // ============================================================================
 const extraerLineasDePDF = async (file) => {
   await asegurarPDFJS();
@@ -444,7 +384,6 @@ const parsearFichaTecnicaPDF = (lineas, nombreArchivo = '') => {
   }
 
   const bloques = [];
-  const notasAnexo = [];
 
   if (indicesBloques.length > 0) {
     for (let b = 0; b < indicesBloques.length; b++) {
@@ -463,11 +402,6 @@ const parsearFichaTecnicaPDF = (lineas, nombreArchivo = '') => {
 
         if (/PESO\s+ESTIMADO/i.test(lin)) {
           enProcedimiento = true;
-          continue;
-        }
-
-        if (/^(1\.\s*PAR[ÁA]METROS|2\.\s*RENDIMIENTO|3\.\s*MATRIZ|ANEXO\s+T[ÉE]CNICO)/i.test(lin)) {
-          notasAnexo.push(lin);
           continue;
         }
 
@@ -523,19 +457,17 @@ const parsearFichaTecnicaPDF = (lineas, nombreArchivo = '') => {
     });
   }
 
-  // Capturar información técnica extra (anexo I+D, mermas, parámetros PAC/POD, caducidad, etc.)
+  // Absorber anexo técnico, parámetros PAC/POD, mermas, caducidad y notas de I+D
   const lineasExtra = lineas.filter(l => {
     if (!l || regexIgnorarPie.test(l)) return false;
-    return /(PAC|POD|MG\b|S[ÓO]LIDOS|REFRACT[ÓO]METRO|°BX|PH\b|MERMA|PESO\s+BRUTO|PESO\s+NETO|CADUCIDAD|ENVASE|MANTECADORA|ENCAPSULADO|ANEXO\s+T[ÉE]CNICO|MATRIZ\s+F[ÍI]SICO)/i.test(l);
+    return /(PAC|POD|MG\b|S[ÓO]LIDOS|REFRACT[ÓO]METRO|°BX|PH\b|MERMA|PESO\s+BRUTO|PESO\s+NETO|CADUCIDAD|ENVASE|MANTECADORA|ENCAPSULADO|ANEXO\s+T[ÉE]CNICO|MATRIZ\s+F[ÍI]SICO|PAR[ÁA]METRO\s+T[ÉE]CNICO)/i.test(l);
   });
 
-  if (lineasExtra.length > 0) {
-    const resumenAnexo = lineasExtra.join(' · ').replace(/\s+/g, ' ').trim();
-    if (bloques.length > 0) {
-      const ultimo = bloques[bloques.length - 1];
-      if (!ultimo.procedimiento.includes(resumenAnexo.slice(0, 60))) {
-        ultimo.procedimiento = `${ultimo.procedimiento}\n\n[DATOS TÉCNICOS Y ANEXO I+D]: ${resumenAnexo}`.trim();
-      }
+  if (lineasExtra.length > 0 && bloques.length > 0) {
+    const resumenAnexo = lineasExtra.join('\n').trim();
+    const ultimo = bloques[bloques.length - 1];
+    if (!ultimo.procedimiento.includes(resumenAnexo.slice(0, 60))) {
+      ultimo.procedimiento = `${ultimo.procedimiento}\n\n--- ANEXO TÉCNICO E I+D ---\n${resumenAnexo}`.trim();
     }
   }
 
@@ -553,6 +485,119 @@ const parsearFichaTecnicaPDF = (lineas, nombreArchivo = '') => {
     temporada: [],
     bloques
   };
+};
+
+const procesarDocumentoReceta = async (file) => {
+  const esPDF = file.name.toLowerCase().endsWith('.pdf') || file.type === 'application/pdf';
+  if (esPDF) {
+    const lineas = await extraerLineasDePDF(file);
+    if (lineas.join(' ').trim().length > 30) {
+      return parsearFichaTecnicaPDF(lineas, file.name);
+    }
+  }
+
+  const base64String = await new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result.split(',')[1]);
+    reader.onerror = reject;
+    reader.readAsDataURL(file);
+  });
+
+  const mimeType = file.type || (esPDF ? 'application/pdf' : 'image/jpeg');
+  const promptIA = `Extrae esta receta culinaria en JSON exacto: {"nombre":"","rendimiento_base":1000,"unidad_base":"Gr","sucursal":"Le Chique","partida":"POSTRES","tipo":"","alergenos":[],"bloques":[{"nombre":"","rendimiento":1000,"unidad":"Gr","procedimiento":"","ingredientes":[{"nombre":"","cantidad":0,"unidad":"Gr"}]}]}`;
+
+  const consultarGemini = httpsCallable(functions, 'consultarGemini');
+  const respuesta = await consultarGemini({
+    payload: {
+      contents: [{ parts: [{ text: promptIA }, { inline_data: { mime_type: mimeType, data: base64String } }] }],
+      generationConfig: { response_mime_type: "application/json" }
+    }
+  });
+  return JSON.parse(respuesta.data.candidates[0].content.parts[0].text);
+};
+
+window.notificarEnLista = (mensaje, tipo = 'info') => {
+  const banner = document.getElementById('estado-carga-lista');
+  if (!banner) return alert(mensaje);
+  const estilos = {
+    info: 'bg-zinc-50 text-zinc-700 border-zinc-200',
+    exito: 'bg-green-50 text-green-800 border-green-200',
+    error: 'bg-rose-50 text-rose-900 border-rose-200'
+  };
+  banner.className = `mb-4 p-3 rounded-sm text-xs font-bold uppercase tracking-wider border ${estilos[tipo]}`;
+  banner.innerText = mensaje;
+  banner.classList.remove('hidden');
+  if (tipo !== 'info') setTimeout(() => banner.classList.add('hidden'), 6000);
+};
+
+const registrarObjetoRecetaEnBD = async (r, fechaStr, autor) => {
+  if (!r || !r.nombre) return false;
+  const id = r.id || window.generarSlugId(r.nombre);
+  const sucursalDefault = (window.perfilUsuario && window.perfilUsuario.sucursal !== 'TODAS')
+    ? window.perfilUsuario.sucursal
+    : 'Le Chique';
+
+  const bloquesLimpios = (r.bloques || []).map(b => ({
+    nombre: b.nombre || 'Preparación Base',
+    rendimiento: parseFloat(b.rendimiento) || parseFloat(r.rendimiento_base) || 1,
+    unidad: window.sanitizarUnidad(b.unidad || r.unidad_base),
+    procedimiento: b.procedimiento || '',
+    ingredientes: (b.ingredientes || []).map(ing => ({
+      nombre: ing.nombre,
+      cantidad: parseFloat(ing.cantidad) || 0,
+      unidad: window.sanitizarUnidad(ing.unidad)
+    }))
+  }));
+
+  await setDoc(doc(db, 'recetas', id), {
+    id,
+    nombre: r.nombre,
+    fotoUrl: r.fotoUrl || null,
+    rendimiento_base: parseFloat(r.rendimiento_base) || 1,
+    unidad_base: window.sanitizarUnidad(r.unidad_base),
+    sucursal: r.sucursal || sucursalDefault,
+    partida: r.partida || 'POSTRES',
+    tipo: r.tipo || '',
+    alergenos: Array.isArray(r.alergenos) ? r.alergenos : [],
+    temporada: Array.isArray(r.temporada) ? r.temporada : [],
+    bloques: bloquesLimpios,
+    auditoria: { modificado_por: autor, fecha: fechaStr }
+  });
+  return true;
+};
+
+window.procesarArchivoReceta = async (event) => {
+  const archivos = Array.from(event.target.files || []);
+  if (archivos.length === 0) return;
+
+  window.notificarEnLista(`⏳ Leyendo ${archivos.length} archivo(s)...`, 'info');
+  const fechaStr = window.obtenerFechaActual();
+  const autor = (window.usuarioActual && window.usuarioActual.email) ? window.usuarioActual.email : 'Admin';
+  let totalGuardadas = 0;
+
+  try {
+    for (const file of archivos) {
+      const esJSON = file.name.toLowerCase().endsWith('.json') || file.type === 'application/json';
+      if (esJSON) {
+        const texto = await file.text();
+        const contenido = JSON.parse(texto);
+        const lista = Array.isArray(contenido) ? contenido : [contenido];
+        for (const r of lista) {
+          if (await registrarObjetoRecetaEnBD(r, fechaStr, autor)) totalGuardadas++;
+        }
+      } else {
+        const recetaExtraida = await procesarDocumentoReceta(file);
+        if (await registrarObjetoRecetaEnBD(recetaExtraida, fechaStr, autor)) totalGuardadas++;
+      }
+    }
+    await window.obtenerRecetasDeFirebase();
+    window.notificarEnLista(`✅ ${totalGuardadas} receta(s) registrada(s) correctamente en el sistema`, 'exito');
+  } catch (error) {
+    console.error('Error procesando archivo:', error);
+    window.notificarEnLista(`❌ No se pudo leer el archivo (${error.message || 'formato inválido'}).`, 'error');
+  } finally {
+    event.target.value = '';
+  }
 };
 
 window.procesarArchivoJSON = window.procesarArchivoReceta;
@@ -933,6 +978,26 @@ window.guardarReceta = async () => {
     return window.mostrarMensaje("Falta Nombre o Rendimiento.", "text-rose-900");
   }
 
+  let id = document.getElementById('selector-editor').value;
+  if (!id || (window.perfilUsuario && window.perfilUsuario.rol === 'Editor')) {
+    id = window.generarSlugId(nombre);
+  }
+
+  const recetaExistente = window.recetasDB.find(r => r.id === id);
+  const fotoPrevia = recetaExistente ? recetaExistente.fotoUrl : null;
+  const archivoSeleccionado = document.getElementById('edit-foto-input')?.files[0] || null;
+
+  document.getElementById('loader-guardar').style.display = 'block';
+
+  let urlImagen = fotoPrevia;
+  if (archivoSeleccionado) {
+    try {
+      urlImagen = await window.subirFotoReceta(archivoSeleccionado, id);
+    } catch (e) {
+      console.error("Error subiendo foto:", e);
+    }
+  }
+
   const bloques = [];
   document.querySelectorAll('.bloque-receta').forEach(b => {
     const ingredientes = [];
@@ -956,25 +1021,11 @@ window.guardarReceta = async () => {
     });
   });
 
-  let id = document.getElementById('selector-editor').value;
-  const recetaExistente = id ? window.recetasDB.find(x => x.id === id) : null;
-  if (!id || (window.perfilUsuario && window.perfilUsuario.rol === 'Editor')) {
-    id = window.generarSlugId(nombre);
-  }
-
-  document.getElementById('loader-guardar').style.display = 'block';
-
   try {
-    const archivoFoto = document.getElementById('edit-foto-input')?.files[0];
-    let fotoUrl = recetaExistente?.fotoUrl || null;
-    if (archivoFoto) {
-      fotoUrl = await window.subirFotoReceta(archivoFoto, id);
-    }
-
     await setDoc(doc(db, "recetas", id), {
       id,
       nombre,
-      fotoUrl,
+      fotoUrl: urlImagen || null,
       rendimiento_base,
       unidad_base,
       sucursal: document.getElementById('edit-sucursal').value,
@@ -1027,14 +1078,14 @@ window.cargarRecetaSeleccionada = () => {
       ? `${window.recetaActual.auditoria.modificado_por} (${window.recetaActual.auditoria.fecha})`
       : "Sistema Antiguo";
 
-    const contenedorFoto = document.getElementById('visor-foto-contenedor');
-    if (contenedorFoto) {
+    const imgContenedor = document.getElementById('visor-foto-contenedor');
+    if (imgContenedor) {
       if (window.recetaActual.fotoUrl) {
-        contenedorFoto.innerHTML = `<img src="${window.recetaActual.fotoUrl}" alt="${window.recetaActual.nombre}" crossorigin="anonymous" class="w-full max-h-72 object-cover rounded-sm border border-zinc-200 shadow-sm">`;
-        contenedorFoto.classList.remove('hidden');
+        imgContenedor.innerHTML = `<img src="${window.recetaActual.fotoUrl}" class="w-full max-h-80 object-cover rounded-sm mb-4 border border-zinc-200" alt="${window.recetaActual.nombre}" />`;
+        imgContenedor.classList.remove('hidden');
       } else {
-        contenedorFoto.innerHTML = '';
-        contenedorFoto.classList.add('hidden');
+        imgContenedor.innerHTML = '';
+        imgContenedor.classList.add('hidden');
       }
     }
 
@@ -1101,23 +1152,21 @@ window.renderizarBloquesVisor = (paxDeseado) => {
     tablaIng += `<tr class="border-t-2 border-zinc-300 bg-zinc-50/50 break-inside-avoid"><td class="py-1.5 text-rose-900 tabular-nums font-bold text-xs w-[35%] align-top">${totFmt.cantidad} <span class="text-[9px] text-rose-900/60 uppercase">${totFmt.unidad}</span></td><td class="py-1.5 text-zinc-900 uppercase tracking-widest text-[9px] font-black w-[65%] align-top">PESO ESTIMADO</td></tr>`;
 
     contenedor.innerHTML += `
-      <div class="mb-5 break-inside-avoid border border-zinc-200 bg-white rounded-sm overflow-hidden">
-        <div class="flex flex-wrap justify-between items-center bg-zinc-50 border-b border-zinc-200 px-4 py-2.5 gap-2">
-          <h3 class="text-zinc-900 text-[11px] font-black uppercase tracking-widest flex-1">${bloque.nombre}</h3>
-          <div class="ocultar-en-pdf flex items-center gap-2 bg-white px-2.5 py-1 rounded-sm border border-zinc-300 shadow-sm">
+      <div class="mb-6 break-inside-avoid border border-zinc-200 bg-white rounded-sm shadow-sm overflow-hidden">
+        <div class="flex flex-wrap justify-between items-center bg-zinc-50 border-b border-zinc-200 px-4 py-3 gap-2">
+          <h3 class="text-zinc-900 text-xs font-black uppercase tracking-widest flex-1">${bloque.nombre}</h3>
+          <div class="ocultar-en-pdf flex items-center gap-2 bg-white px-2.5 py-1.5 rounded-sm border border-zinc-300 shadow-sm">
             <label class="text-[9px] uppercase tracking-widest text-rose-900 font-bold">Preparar:</label>
-            <input type="number" value="${rendInputVal}" step="any" onchange="modificarRendimientoBloque(${index}, this.value)" class="w-16 p-0.5 text-xs text-center border-b-2 border-zinc-200 font-black tabular-nums text-zinc-800 outline-none focus:border-rose-900 bg-transparent">
+            <input type="number" value="${rendInputVal}" step="any" onchange="modificarRendimientoBloque(${index}, this.value)" class="w-16 p-1 text-sm text-center border-b-2 border-zinc-200 font-black tabular-nums text-zinc-800 outline-none focus:border-rose-900 transition bg-transparent">
             <span class="text-[9px] uppercase tracking-widest text-zinc-500 font-bold">${window.sanitizarUnidad(bloque.unidad)}</span>
           </div>
-          <div class="solo-pdf hidden text-[10px] font-black text-rose-900 uppercase tracking-widest">
+          <div class="solo-pdf text-[10px] font-black text-rose-900 uppercase tracking-widest hidden">
             Rendimiento: ${rendFormat.cantidad} ${rendFormat.unidad}
           </div>
         </div>
-        <div class="bloque-cols-pdf flex flex-col md:flex-row p-4 gap-5">
-          <div class="col-ing-pdf md:w-[46%]">
-            <table class="w-full text-left table-fixed"><tbody>${tablaIng}</tbody></table>
-          </div>
-          <div class="col-proc-pdf md:w-[54%] bg-zinc-50/70 p-3.5 rounded-sm border border-zinc-200 text-[11px] text-zinc-700 whitespace-pre-wrap leading-relaxed">${bloque.procedimiento || ''}</div>
+        <div class="bloque-cols-pdf flex flex-col md:flex-row p-4 gap-6">
+          <div class="col-ing-pdf md:w-[45%]"><table class="w-full text-left table-fixed"><tbody>${tablaIng}</tbody></table></div>
+          <div class="col-proc-pdf md:w-[55%] bg-zinc-50/50 p-4 rounded-sm border border-zinc-100 text-xs text-zinc-700 whitespace-pre-wrap leading-relaxed shadow-inner">${bloque.procedimiento || ''}</div>
         </div>
       </div>`;
   });
@@ -1128,9 +1177,7 @@ window.descargarPDF = () => {
   const tituloOriginal = document.title;
   document.title = window.recetaActual.nombre.replace(/\s+/g, '_');
   window.print();
-  setTimeout(() => {
-    document.title = tituloOriginal;
-  }, 1000);
+  setTimeout(() => { document.title = tituloOriginal; }, 1000);
 };
 
 window.abrirModalImportarBase = () => { document.getElementById('modal-importar')?.classList.remove('hidden'); };
@@ -1147,7 +1194,7 @@ window.confirmarImportacionBase = () => {
     rb.bloques.forEach(b => window.agregarBloqueSubreceta(
       b.nombre === 'Preparación Base' ? rb.nombre : b.nombre,
       b.rendimiento,
-      b.unidad,
+      window.sanitizarUnidad(b.unidad),
       b.procedimiento,
       b.ingredientes
     ));
@@ -1156,44 +1203,16 @@ window.confirmarImportacionBase = () => {
   window.cerrarModalImportar();
 };
 
-window.agregarBloqueSubreceta = (nombre = '', rend = '', uni = 'Gr', proc = '', ingredientes = []) => {
+window.agregarBloqueSubreceta = (nombre = '', rend = '', uni = '', proc = '', ingredientes = []) => {
   const bId = `bloque-${blockCounter++}`;
-  const unidadLimpia = window.sanitizarUnidad(uni);
-  const opcionesUnidades = UNIDADES_VALIDAS.map(u => `<option value="${u}" ${u === unidadLimpia ? 'selected' : ''}>${u}</option>`).join('');
-
   const div = document.createElement('div');
   div.className = 'bloque-receta bg-white border border-zinc-200 rounded-sm p-5 relative shadow-sm';
   div.id = bId;
-  div.innerHTML = `
-    <button type="button" onclick="this.parentElement.remove()" class="absolute top-3 right-3 text-zinc-400 hover:text-rose-900 text-xs font-bold tracking-widest uppercase transition">✕ Quitar</button>
-    <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4 pr-16">
-      <div>
-        <label class="text-[9px] uppercase tracking-widest font-bold text-zinc-400 block mb-1">Nombre Sub-receta</label>
-        <input type="text" value="${nombre}" class="b-nombre w-full border-b border-zinc-300 p-1.5 outline-none text-sm font-semibold text-zinc-800">
-      </div>
-      <div>
-        <label class="text-[9px] uppercase tracking-widest font-bold text-zinc-400 block mb-1">Rendimiento Base</label>
-        <input type="number" step="any" value="${rend}" class="b-rend w-full border-b border-zinc-300 p-1.5 outline-none text-sm tabular-nums">
-      </div>
-      <div>
-        <label class="text-[9px] uppercase tracking-widest font-bold text-zinc-400 block mb-1">Unidad</label>
-        <select class="b-uni w-full border-b border-zinc-300 p-1.5 outline-none text-sm font-semibold bg-white">${opcionesUnidades}</select>
-      </div>
-    </div>
-    <div class="flex flex-col md:flex-row gap-6">
-      <div class="md:w-1/2 md:border-r border-zinc-200 md:pr-6">
-        <div class="flex justify-between items-center mb-3">
-          <label class="text-[10px] font-bold text-zinc-500 tracking-wider uppercase">Ingredientes</label>
-          <button type="button" onclick="agregarIngrediente('${bId}')" class="text-[9px] bg-zinc-100 hover:bg-zinc-200 border border-zinc-200 px-2 py-1 uppercase tracking-widest font-bold rounded-sm text-zinc-600 transition">+ Fila</button>
-        </div>
-        <div class="c-ingredientes space-y-2"></div>
-      </div>
-      <div class="md:w-1/2">
-        <label class="text-[10px] font-bold text-zinc-500 tracking-wider uppercase block mb-3">Procedimiento Técnico</label>
-        <textarea class="b-proc w-full border border-zinc-200 rounded-sm p-3 text-xs outline-none bg-zinc-50 focus:bg-white transition h-28 leading-relaxed">${proc}</textarea>
-      </div>
-    </div>`;
 
+  const unidadLimpia = uni ? window.sanitizarUnidad(uni) : 'Kg';
+  const opcionesUni = ['Kg', 'Gr', 'L', 'Ml', 'Pax', 'Porción', 'Pz'].map(u => `<option value="${u}" ${u === unidadLimpia ? 'selected' : ''}>${u}</option>`).join('');
+
+  div.innerHTML = `<button type="button" onclick="this.parentElement.remove()" class="absolute top-3 right-3 text-zinc-400 hover:text-rose-900 text-xs font-bold tracking-widest uppercase transition">✕ Quitar</button><div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4 pr-16"><div><label class="text-[9px] uppercase tracking-widest font-bold text-zinc-400 block mb-1">Nombre Sub-receta</label><input type="text" value="${nombre}" class="b-nombre w-full border-b border-zinc-300 p-1.5 outline-none text-sm font-semibold text-zinc-800"></div><div><label class="text-[9px] uppercase tracking-widest font-bold text-zinc-400 block mb-1">Rendimiento Base</label><input type="number" step="any" value="${rend}" class="b-rend w-full border-b border-zinc-300 p-1.5 outline-none text-sm tabular-nums"></div><div><label class="text-[9px] uppercase tracking-widest font-bold text-zinc-400 block mb-1">Unidad</label><select class="b-uni w-full border-b border-zinc-300 p-1.5 outline-none text-sm font-semibold uppercase bg-white cursor-pointer">${opcionesUni}</select></div></div><div class="flex flex-col md:flex-row gap-6"><div class="md:w-1/2 md:border-r border-zinc-200 md:pr-6"><div class="flex justify-between items-center mb-3"><label class="text-[10px] font-bold text-zinc-500 tracking-wider uppercase">Ingredientes</label><button type="button" onclick="agregarIngrediente('${bId}')" class="text-[9px] bg-zinc-100 hover:bg-zinc-200 border border-zinc-200 px-2 py-1 uppercase tracking-widest font-bold rounded-sm text-zinc-600 transition">+ Fila</button></div><div class="c-ingredientes space-y-2"></div></div><div class="md:w-1/2 flex flex-col"><div class="flex justify-between items-center mb-3"><label class="text-[10px] font-bold text-zinc-500 tracking-wider uppercase">Procedimiento Técnico</label></div><textarea class="b-proc w-full flex-1 border border-zinc-200 rounded-sm p-3 text-xs outline-none bg-zinc-50 focus:bg-white transition min-h-[7rem] leading-relaxed">${proc}</textarea></div></div>`;
   document.getElementById('contenedor-bloques-editor')?.appendChild(div);
   if (ingredientes.length === 0) {
     window.agregarIngrediente(bId);
@@ -1202,19 +1221,16 @@ window.agregarBloqueSubreceta = (nombre = '', rend = '', uni = 'Gr', proc = '', 
   }
 };
 
-window.agregarIngrediente = (bloqueId, nombre = '', cant = '', unidad = 'Gr') => {
+window.agregarIngrediente = (bloqueId, nombre = '', cant = '', unidad = '') => {
   const b = document.getElementById(bloqueId)?.querySelector('.c-ingredientes');
   if (!b) return;
-  const unidadLimpia = window.sanitizarUnidad(unidad);
-  const opcionesUnidades = UNIDADES_VALIDAS.map(u => `<option value="${u}" ${u === unidadLimpia ? 'selected' : ''}>${u}</option>`).join('');
-
   const div = document.createElement('div');
   div.className = 'fila-ingrediente flex gap-2 items-center';
-  div.innerHTML = `
-    <input type="text" placeholder="Ingrediente" value="${nombre}" class="ing-nombre flex-1 border border-zinc-200 p-2 text-xs outline-none rounded-sm">
-    <input type="number" placeholder="0.00" value="${cant}" step="any" class="ing-cant w-20 border border-zinc-200 p-2 text-xs outline-none rounded-sm tabular-nums text-center">
-    <select class="ing-unidad w-20 border border-zinc-200 p-2 text-xs outline-none rounded-sm bg-white font-semibold">${opcionesUnidades}</select>
-    <button type="button" onclick="this.parentElement.remove()" class="text-zinc-300 hover:text-rose-900 font-bold px-1 transition text-sm">✕</button>`;
+
+  const uniLimpia = unidad ? window.sanitizarUnidad(unidad) : 'Gr';
+  const opcionesIng = UNIDADES_VALIDAS.map(u => `<option value="${u}" ${u === uniLimpia ? 'selected' : ''}>${u}</option>`).join('');
+
+  div.innerHTML = `<input type="text" placeholder="Ingrediente" value="${nombre}" class="ing-nombre flex-1 border border-zinc-200 p-2 text-xs outline-none rounded-sm"><input type="number" placeholder="0.00" value="${cant}" step="any" class="ing-cant w-20 border border-zinc-200 p-2 text-xs outline-none rounded-sm tabular-nums text-center"><select class="ing-unidad w-20 border border-zinc-200 p-2 text-xs outline-none rounded-sm text-center uppercase bg-white cursor-pointer">${opcionesIng}</select><button type="button" onclick="this.parentElement.remove()" class="text-zinc-300 hover:text-rose-900 font-bold px-1 transition text-sm">✕</button>`;
   b.appendChild(div);
 };
 
