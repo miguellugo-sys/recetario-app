@@ -79,3 +79,70 @@ tr {
   page-break-inside: avoid;
   break-inside: avoid;
 }
+
+/* MOTOR NATIVO DE PDF: SIN RECORTES, MULTIPÁGINA Y SIN ENCABEZADOS DEL NAVEGADOR */
+@media print {
+  @page {
+    size: letter portrait;
+    margin: 10mm 12mm;
+  }
+
+  html, body {
+    background-color: #ffffff !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    width: 100% !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  /* Ocultar barra superior, pestañas, controles, correo de auditoría y cajas interactivas */
+  #vista-login,
+  #modal-importar,
+  #controles-impresion,
+  #vista-lista,
+  #vista-editor,
+  #vista-admin,
+  #auditoria-box,
+  #rendimiento-global-box,
+  #app-principal > div:nth-child(1),
+  #app-principal > div:nth-child(2),
+  #topbar,
+  #tabs-navegacion,
+  .ocultar-en-pdf {
+    display: none !important;
+  }
+
+  /* Liberar contenedores para que no recorten ni bloqueen una segunda hoja */
+  .max-w-5xl,
+  #app-principal,
+  #vista-visor,
+  #zona-impresion {
+    max-width: 100% !important;
+    width: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: none !important;
+    box-shadow: none !important;
+    overflow: visible !important;
+  }
+
+  .solo-pdf {
+    display: block !important;
+  }
+
+  /* Mantener ingredientes a la izquierda y procedimiento a la derecha en tamaño Carta */
+  .bloque-cols-pdf {
+    display: flex !important;
+    flex-direction: row !important;
+    gap: 16px !important;
+  }
+
+  .col-ing-pdf {
+    width: 46% !important;
+  }
+
+  .col-proc-pdf {
+    width: 54% !important;
+  }
+}
