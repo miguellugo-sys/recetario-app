@@ -8,14 +8,29 @@
   <meta name="theme-color" content="#18181b">
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
-  <!-- Lector nativo de archivos PDF en el navegador -->
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
   
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Playfair+Display:ital,wght@0,400;0,600;0,700;0,900;1,400&display=swap" rel="stylesheet">
   
   <link rel="stylesheet" href="./css/style.css">
+
+  <!-- Respaldo inmediato para botones de Acceso antes de que cargue el módulo JS -->
+  <script>
+    window._colaAcciones = [];
+    ['iniciarSesion', 'registrarCuenta', 'cerrarSesion', 'toggleRegistro'].forEach(fn => {
+      if (!window[fn]) {
+        window[fn] = function(...args) {
+          window._colaAcciones.push({ fn, args, tiempo: Date.now() });
+          const err = document.getElementById('login-error');
+          if (err && fn === 'iniciarSesion') {
+            err.innerText = "⏳ Cargando módulo de seguridad... intenta de nuevo en 1 segundo.";
+            err.className = "text-zinc-600 text-xs text-center mt-4 font-bold";
+          }
+        };
+      }
+    });
+  </script>
 </head>
 <body class="p-2 md:p-6 text-zinc-800">
 
@@ -54,13 +69,13 @@
         <input type="password" id="login-password" placeholder="Contraseña" class="w-full mb-6 p-3 border border-zinc-300 rounded-sm outline-none text-sm focus:border-rose-900" onkeypress="if(event.key === 'Enter') iniciarSesion()">
         
         <div id="box-btn-iniciar">
-          <button onclick="iniciarSesion()" class="w-full bg-zinc-900 hover:bg-black text-white font-bold py-3 rounded-sm text-xs uppercase tracking-widest transition shadow-md">Iniciar Sesión</button>
-          <p class="text-center text-xs mt-4 text-zinc-500">¿Eres nuevo empleado? <button onclick="toggleRegistro(true)" class="text-rose-900 font-bold hover:underline">Crear cuenta</button></p>
+          <button id="btn-iniciar-sesion" onclick="iniciarSesion()" class="w-full bg-zinc-900 hover:bg-black text-white font-bold py-3 rounded-sm text-xs uppercase tracking-widest transition shadow-md">Iniciar Sesión</button>
+          <p class="text-center text-xs mt-4 text-zinc-500">¿Eres nuevo empleado? <button type="button" onclick="toggleRegistro(true)" class="text-rose-900 font-bold hover:underline">Crear cuenta</button></p>
         </div>
 
         <div id="box-btn-registrar" class="hidden">
-          <button onclick="registrarCuenta()" class="w-full bg-rose-900 hover:bg-rose-800 text-white font-bold py-3 rounded-sm text-xs uppercase tracking-widest transition shadow-md">Enviar Solicitud</button>
-          <p class="text-center text-xs mt-4 text-zinc-500">¿Ya fuiste aprobado? <button onclick="toggleRegistro(false)" class="text-zinc-900 font-bold hover:underline">Iniciar Sesión</button></p>
+          <button type="button" onclick="registrarCuenta()" class="w-full bg-rose-900 hover:bg-rose-800 text-white font-bold py-3 rounded-sm text-xs uppercase tracking-widest transition shadow-md">Enviar Solicitud</button>
+          <p class="text-center text-xs mt-4 text-zinc-500">¿Ya fuiste aprobado? <button type="button" onclick="toggleRegistro(false)" class="text-zinc-900 font-bold hover:underline">Iniciar Sesión</button></p>
         </div>
 
         <p id="login-error" class="text-rose-600 text-xs text-center mt-4 hidden font-bold"></p>
@@ -71,7 +86,7 @@
     <div id="app-principal" class="hidden">
       
       <!-- TOPBAR -->
-      <div class="bg-zinc-900 text-white px-6 py-2 flex justify-between items-center text-[10px] tracking-widest uppercase font-semibold">
+      <div id="topbar" class="bg-zinc-900 text-white px-6 py-2 flex justify-between items-center text-[10px] tracking-widest uppercase font-semibold">
         <div class="flex flex-wrap items-center gap-4">
           <span id="user-email-display" class="text-rose-300"></span>
           <span class="border-l border-zinc-700 pl-4 text-zinc-400">CECO: <span id="user-ceco-display" class="text-white font-bold"></span></span>
@@ -81,7 +96,7 @@
       </div>
 
       <!-- TABS -->
-      <div class="flex border-b border-zinc-200 text-sm">
+      <div id="tabs-navegacion" class="flex border-b border-zinc-200 text-sm">
         <button id="tab-visor" onclick="cambiarPestaña('visor')" class="flex-1 py-4 text-center tab-active transition uppercase tracking-wide text-xs">📖 Visor y PDF</button>
         <button id="tab-lista" onclick="cambiarPestaña('lista')" class="flex-1 py-4 text-center tab-inactive transition uppercase tracking-wide text-xs">📋 Mis Recetas</button>
         <button id="tab-editor" onclick="cambiarPestaña('editor')" class="flex-1 py-4 text-center tab-inactive transition uppercase tracking-wide text-xs hidden">✏️ Editor</button>
@@ -91,22 +106,43 @@
       <!-- PESTAÑA VISOR -->
       <div id="vista-visor" class="p-6">
         <div id="controles-impresion" class="bg-zinc-50 p-5 rounded-sm mb-8 flex flex-wrap gap-4 items-end border border-zinc-200">
+          <div class="w-32">
+            <label class="block text-[10px] font-bold tracking-widest text-zinc-500 uppercase mb-2">Sucursal</label>
+            <select id="filtro-sucursal-visor" onchange="aplicarFiltrosVisor()" class="w-full p-2.5 border border-zinc-300 rounded-sm focus:ring-1 focus:ring-rose-900 outline-none text-sm font-medium bg-white">
+              <option value="TODAS">Todas</option>
+            </select>
+          </div>
+          <div class="w-32">
+            <label class="block text-[10px] font-bold tracking-widest text-zinc-500 uppercase mb-2">Partida</label>
+            <select id="filtro-partida-visor" onchange="aplicarFiltrosVisor()" class="w-full p-2.5 border border-zinc-300 rounded-sm focus:ring-1 focus:ring-rose-900 outline-none text-sm font-medium bg-white">
+              <option value="TODAS">Todas</option>
+              <option value="POSTRES">POSTRES</option>
+              <option value="Cuarto Caliente">Cuarto Caliente</option>
+              <option value="Cuarto Frío">Cuarto Frío</option>
+              <option value="Pastelería">Pastelería</option>
+              <option value="Panadería">Panadería</option>
+              <option value="Barra">Barra</option>
+              <option value="Producción">Producción</option>
+              <option value="Salsería">Salsería</option>
+              <option value="Eventos">Eventos</option>
+            </select>
+          </div>
           <div class="flex-1 min-w-[200px]">
             <label class="block text-[10px] font-bold tracking-widest text-zinc-500 uppercase mb-2">Seleccionar Receta</label>
             <select id="selector-receta" onchange="cargarRecetaSeleccionada()" class="w-full p-2.5 border border-zinc-300 rounded-sm focus:ring-1 focus:ring-rose-900 outline-none text-sm font-medium bg-white">
               <option value="">Cargando base de datos...</option>
             </select>
           </div>
-          <div class="w-28">
+          <div class="w-24">
             <label class="block text-[10px] font-bold tracking-widest text-zinc-500 uppercase mb-2">Deseado</label>
             <input type="number" id="input-pax" oninput="recalcularPax()" value="1" step="any" min="0.1" class="w-full p-2.5 border border-zinc-300 rounded-sm outline-none text-sm text-center tabular-nums font-medium">
           </div>
-          <div class="w-24">
+          <div class="w-20">
             <label class="block text-[10px] font-bold tracking-widest text-zinc-500 uppercase mb-2">Unidad</label>
             <input type="text" id="display-unidad-input" readonly class="w-full p-2.5 border border-zinc-200 bg-zinc-100 rounded-sm outline-none text-zinc-400 text-center text-sm uppercase font-bold">
           </div>
           <div>
-            <button onclick="descargarPDF()" class="bg-zinc-900 hover:bg-zinc-800 text-white text-[10px] uppercase tracking-widest font-bold py-3.5 px-6 rounded-sm shadow transition flex items-center gap-2">📄 Generar PDF</button>
+            <button onclick="descargarPDF()" class="bg-zinc-900 hover:bg-zinc-800 text-white text-[10px] uppercase tracking-widest font-bold py-3.5 px-6 rounded-sm shadow transition flex items-center gap-2">🖨 Crear PDF</button>
           </div>
         </div>
 
@@ -116,6 +152,7 @@
             <div class="text-center flex-1 px-4">
               <div class="mb-1"><span id="visor-ceco" class="pill pill-ceco hidden">---</span></div>
               <h1 id="titulo-receta" class="font-serif text-2xl font-black text-zinc-900 uppercase tracking-widest leading-tight">SELECCIONA UNA RECETA</h1>
+              
               <p id="rendimiento-global-box" class="text-[10px] font-bold mt-2 text-zinc-500 tracking-widest uppercase">
                 Rendimiento: <span id="display-pax" class="text-rose-900 text-xs">0</span> <span id="display-unidad" class="text-rose-900 text-xs">Kg</span>
               </p>
@@ -127,6 +164,8 @@
             <div id="auditoria-box" class="bg-zinc-50 border border-zinc-200 text-[8px] uppercase tracking-widest font-semibold text-zinc-400 p-1.5 mb-4 text-right rounded-sm">
               Última modificación: <span id="visor-auditoria" class="text-zinc-600 font-bold">---</span>
             </div>
+
+            <div id="visor-foto-contenedor" class="hidden mb-6 flex justify-center"></div>
 
             <div class="grid grid-cols-4 gap-4 text-xs mb-6 border-b border-zinc-200 pb-4">
               <div class="col-span-1 border-r border-zinc-200 pr-2">
@@ -147,8 +186,6 @@
               </div>
             </div>
 
-            <div id="visor-foto-contenedor" class="hidden mb-6"></div>
-
             <div id="contenedor-bloques-visor" class="space-y-6"></div>
           </div>
           
@@ -165,30 +202,23 @@
         </div>
       </div>
 
-      <!-- PESTAÑA MIS RECETAS (CARGA DIRECTA DE PDF) -->
+      <!-- PESTAÑA MIS RECETAS -->
       <div id="vista-lista" class="p-6 hidden">
         <div class="bg-white p-6 rounded-sm border border-zinc-200">
           <div class="flex flex-col md:flex-row justify-between items-center mb-6 border-b border-zinc-200 pb-4 gap-4">
             <h2 class="font-serif text-2xl font-black text-zinc-900">Base de Datos de Recetas</h2>
-            
             <div class="flex flex-wrap w-full md:w-auto items-center gap-3">
-              <!-- BOTÓN CARGAR PDF DIRECTO -->
               <div id="box-importar-lista" class="hidden">
                 <input type="file" id="input-cargar-recetas-lista" accept=".pdf,.json" multiple class="hidden" onchange="procesarArchivoReceta(event)">
                 <button onclick="document.getElementById('input-cargar-recetas-lista').click()" class="bg-rose-900 hover:bg-rose-950 text-white px-4 py-2.5 rounded-sm text-[10px] uppercase tracking-widest font-bold whitespace-nowrap transition shadow-sm flex items-center gap-2">
                   <span>📄 Subir PDF</span>
                 </button>
               </div>
-
-              <!-- BUSCADOR -->
-              <input type="text" id="input-buscador" oninput="filtrarRecetas()" placeholder="🔍 Buscar receta..." class="flex-1 md:w-64 p-2.5 border border-zinc-300 rounded-sm outline-none text-sm focus:border-rose-900 bg-zinc-50">
-              
-              <!-- BOTÓN BACKUP -->
+              <input type="text" id="input-buscador" onkeyup="filtrarRecetas()" placeholder="🔍 Buscar receta..." class="flex-1 md:w-64 p-2.5 border border-zinc-300 rounded-sm outline-none text-sm focus:border-rose-900 bg-zinc-50">
               <button id="btn-backup" onclick="descargarBackup()" class="hidden bg-zinc-800 hover:bg-black text-white px-4 py-2.5 rounded-sm text-[10px] uppercase tracking-widest font-bold whitespace-nowrap transition shadow-sm">💾 Backup</button>
             </div>
           </div>
 
-          <!-- BANNER DE ESTADO -->
           <div id="estado-carga-lista" class="hidden mb-4 p-3 rounded-sm text-xs font-bold uppercase tracking-wider border"></div>
 
           <div class="overflow-x-auto">
@@ -210,26 +240,19 @@
 
       <!-- PESTAÑA EDITOR -->
       <div id="vista-editor" class="p-6 hidden bg-zinc-50/50">
-        <div class="flex flex-wrap justify-between items-end mb-8 border-b border-zinc-200 pb-4 gap-4">
+        <div class="flex justify-between items-end mb-8 border-b border-zinc-200 pb-4 flex-wrap gap-3">
           <div>
             <h2 class="font-serif text-3xl font-black text-zinc-900 tracking-tight">Editor Avanzado</h2>
             <p class="text-xs text-zinc-500 uppercase tracking-widest mt-1">Gestor de Mise en Place</p>
           </div>
-          <select id="selector-editor" onchange="cargarEnEditor()" class="p-2 border border-zinc-300 rounded-sm font-bold outline-none bg-white text-[10px] uppercase tracking-widest">
-            <option value="">+ Crear Nueva Receta</option>
-          </select>
-        </div>
-
-        <div class="bg-indigo-50 border border-indigo-100 p-4 rounded-sm mb-6 flex flex-col md:flex-row items-center justify-between gap-4 shadow-sm">
-          <div>
-            <h3 class="text-indigo-900 font-bold text-sm">📄 Cargar desde Ficha PDF al Editor</h3>
-            <p class="text-[10px] text-indigo-700 uppercase tracking-widest">Sube un PDF técnico para revisarlo en el formulario antes de guardar.</p>
-          </div>
-          <div class="flex items-center gap-3">
-            <input type="file" id="input-foto-ia" accept=".pdf,image/*" class="hidden" onchange="procesarFotoIA(event)">
-            <button onclick="document.getElementById('input-foto-ia').click()" class="bg-indigo-600 hover:bg-indigo-700 text-white text-[10px] uppercase tracking-widest font-bold py-2.5 px-6 rounded-sm transition shadow-sm flex items-center gap-2">
-              📄 Leer PDF en Editor
+          <div class="flex items-center gap-2">
+            <input type="file" id="input-importar-json" accept=".json,.pdf" class="hidden" onchange="procesarArchivoReceta(event)">
+            <button onclick="document.getElementById('input-importar-json').click()" class="bg-zinc-900 hover:bg-black text-white px-4 py-2 rounded-sm font-bold text-[10px] uppercase tracking-widest transition shadow-sm">
+              📥 Cargar Archivo
             </button>
+            <select id="selector-editor" onchange="cargarEnEditor()" class="p-2 border border-zinc-300 rounded-sm font-bold outline-none bg-white text-[10px] uppercase tracking-widest">
+              <option value="">+ Crear Nueva Receta</option>
+            </select>
           </div>
         </div>
 
@@ -251,11 +274,11 @@
             </div>
             <div>
               <label class="block text-[10px] font-bold text-zinc-500 uppercase tracking-wider mb-1.5">Unidad Rend.</label>
-              <select id="edit-unidad-base" class="w-full p-2.5 border border-zinc-300 rounded-sm outline-none text-sm font-semibold bg-white">
+              <select id="edit-unidad-base" class="w-full p-2.5 border border-zinc-300 rounded-sm outline-none text-sm bg-white font-semibold focus:ring-1 focus:ring-rose-900 cursor-pointer">
+                <option value="Kg">Kg</option>
                 <option value="Gr">Gr</option>
-                <option value="Kg" selected>Kg</option>
-                <option value="Ml">Ml</option>
                 <option value="L">L</option>
+                <option value="Ml">Ml</option>
                 <option value="Pax">Pax</option>
                 <option value="Porción">Porción</option>
                 <option value="Pz">Pz</option>
@@ -265,13 +288,13 @@
               <label class="block text-[10px] font-bold text-zinc-500 uppercase tracking-wider mb-1.5">Partida</label>
               <input type="text" id="edit-partida" placeholder="Ej: POSTRES" class="w-full p-2.5 border border-zinc-300 rounded-sm outline-none text-sm">
             </div>
-            <div class="md:col-span-2">
+            <div class="md:col-span-3">
               <label class="block text-[10px] font-bold text-zinc-500 uppercase tracking-wider mb-1.5">Tipo</label>
               <input type="text" id="edit-tipo" placeholder="Ej: HELADO PACOJET" class="w-full p-2.5 border border-zinc-300 rounded-sm outline-none text-sm">
             </div>
-            <div class="md:col-span-1">
-              <label class="block text-[10px] font-bold text-zinc-500 uppercase tracking-wider mb-1.5">Foto Emplatado</label>
-              <input type="file" id="edit-foto-input" accept="image/*" class="w-full text-[11px] text-zinc-500 file:mr-2 file:py-2 file:px-3 file:rounded-sm file:border-0 file:text-[10px] file:font-bold file:uppercase file:bg-zinc-100 file:text-zinc-700 hover:file:bg-zinc-200 cursor-pointer">
+            <div class="md:col-span-5">
+              <label class="block text-[10px] font-bold text-zinc-500 uppercase tracking-wider mb-1.5">Foto del Emplatado</label>
+              <input type="file" id="edit-foto-input" accept="image/*" class="w-full p-2 border border-zinc-300 rounded-sm outline-none text-xs text-zinc-600 bg-zinc-50 cursor-pointer">
             </div>
           </div>
         </div>
@@ -316,13 +339,6 @@
               <ul id="lista-pendientes-admin" class="space-y-3 mb-8"></ul>
               <h4 class="text-[9px] font-bold text-zinc-400 uppercase tracking-widest mb-2 border-b pb-1">Usuarios Autorizados</h4>
               <ul id="lista-usuarios-admin" class="space-y-2"></ul>
-            </div>
-            <div class="bg-white p-6 rounded-sm border border-zinc-200 shadow-sm border-l-4 border-l-indigo-600">
-              <h3 class="text-[10px] font-bold text-indigo-900 uppercase tracking-widest mb-2">Configuración Opcional IA (Para Fotos Manuscritas)</h3>
-              <div class="flex gap-2">
-                <input type="password" id="admin-api-key" placeholder="AIza..." class="flex-1 p-2 border border-zinc-300 rounded-sm text-sm outline-none focus:border-indigo-600">
-                <button onclick="adminGuardarApiKey()" class="bg-indigo-600 text-white px-4 text-xs font-bold uppercase rounded-sm hover:bg-indigo-700 transition">Guardar</button>
-              </div>
             </div>
           </div>
           <div class="space-y-8">
