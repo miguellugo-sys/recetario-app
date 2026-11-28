@@ -8,6 +8,8 @@
   <meta name="theme-color" content="#18181b">
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+  <!-- Lector nativo de archivos PDF en el navegador -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
   
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -163,30 +165,30 @@
         </div>
       </div>
 
-      <!-- PESTAÑA MIS RECETAS (LISTA E IMPORTADOR) -->
+      <!-- PESTAÑA MIS RECETAS (CARGA DIRECTA DE PDF) -->
       <div id="vista-lista" class="p-6 hidden">
         <div class="bg-white p-6 rounded-sm border border-zinc-200">
           <div class="flex flex-col md:flex-row justify-between items-center mb-6 border-b border-zinc-200 pb-4 gap-4">
             <h2 class="font-serif text-2xl font-black text-zinc-900">Base de Datos de Recetas</h2>
             
             <div class="flex flex-wrap w-full md:w-auto items-center gap-3">
-              <!-- BOTÓN CARGAR RECETAS (.JSON / .PDF / IMAGEN) -->
+              <!-- BOTÓN CARGAR PDF DIRECTO -->
               <div id="box-importar-lista" class="hidden">
-                <input type="file" id="input-cargar-recetas-lista" accept=".json,.pdf,image/*" multiple class="hidden" onchange="procesarArchivoReceta(event)">
+                <input type="file" id="input-cargar-recetas-lista" accept=".pdf,.json" multiple class="hidden" onchange="procesarArchivoReceta(event)">
                 <button onclick="document.getElementById('input-cargar-recetas-lista').click()" class="bg-rose-900 hover:bg-rose-950 text-white px-4 py-2.5 rounded-sm text-[10px] uppercase tracking-widest font-bold whitespace-nowrap transition shadow-sm flex items-center gap-2">
-                  <span>📥 Cargar Receta</span>
+                  <span>📄 Subir PDF</span>
                 </button>
               </div>
 
               <!-- BUSCADOR -->
               <input type="text" id="input-buscador" oninput="filtrarRecetas()" placeholder="🔍 Buscar receta..." class="flex-1 md:w-64 p-2.5 border border-zinc-300 rounded-sm outline-none text-sm focus:border-rose-900 bg-zinc-50">
               
-              <!-- BOTÓN BACKUP (SUPERADMIN) -->
+              <!-- BOTÓN BACKUP -->
               <button id="btn-backup" onclick="descargarBackup()" class="hidden bg-zinc-800 hover:bg-black text-white px-4 py-2.5 rounded-sm text-[10px] uppercase tracking-widest font-bold whitespace-nowrap transition shadow-sm">💾 Backup</button>
             </div>
           </div>
 
-          <!-- BANNER DE ESTADO DE CARGA EN LISTA -->
+          <!-- BANNER DE ESTADO -->
           <div id="estado-carga-lista" class="hidden mb-4 p-3 rounded-sm text-xs font-bold uppercase tracking-wider border"></div>
 
           <div class="overflow-x-auto">
@@ -220,13 +222,13 @@
 
         <div class="bg-indigo-50 border border-indigo-100 p-4 rounded-sm mb-6 flex flex-col md:flex-row items-center justify-between gap-4 shadow-sm">
           <div>
-            <h3 class="text-indigo-900 font-bold text-sm">✨ Asistente IA (Auto-Completado)</h3>
-            <p class="text-[10px] text-indigo-700 uppercase tracking-widest">Sube foto o PDF de una receta física y la IA la transcribirá en el editor.</p>
+            <h3 class="text-indigo-900 font-bold text-sm">📄 Cargar desde Ficha PDF al Editor</h3>
+            <p class="text-[10px] text-indigo-700 uppercase tracking-widest">Sube un PDF técnico para revisarlo en el formulario antes de guardar.</p>
           </div>
           <div class="flex items-center gap-3">
-            <input type="file" id="input-foto-ia" accept="image/*,.pdf" class="hidden" onchange="procesarFotoIA(event)">
+            <input type="file" id="input-foto-ia" accept=".pdf,image/*" class="hidden" onchange="procesarFotoIA(event)">
             <button onclick="document.getElementById('input-foto-ia').click()" class="bg-indigo-600 hover:bg-indigo-700 text-white text-[10px] uppercase tracking-widest font-bold py-2.5 px-6 rounded-sm transition shadow-sm flex items-center gap-2">
-              📸 Escanear Receta
+              📄 Leer PDF en Editor
             </button>
           </div>
         </div>
@@ -316,7 +318,7 @@
               <ul id="lista-usuarios-admin" class="space-y-2"></ul>
             </div>
             <div class="bg-white p-6 rounded-sm border border-zinc-200 shadow-sm border-l-4 border-l-indigo-600">
-              <h3 class="text-[10px] font-bold text-indigo-900 uppercase tracking-widest mb-2">Configuración de IA (Gemini)</h3>
+              <h3 class="text-[10px] font-bold text-indigo-900 uppercase tracking-widest mb-2">Configuración Opcional IA (Para Fotos Manuscritas)</h3>
               <div class="flex gap-2">
                 <input type="password" id="admin-api-key" placeholder="AIza..." class="flex-1 p-2 border border-zinc-300 rounded-sm text-sm outline-none focus:border-indigo-600">
                 <button onclick="adminGuardarApiKey()" class="bg-indigo-600 text-white px-4 text-xs font-bold uppercase rounded-sm hover:bg-indigo-700 transition">Guardar</button>
