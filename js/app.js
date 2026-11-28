@@ -282,7 +282,7 @@ onAuthStateChanged(auth, async (user) => {
 });
 
 // ============================================================================
-// EXTRACTOR DE PDF EN NAVEGADOR (ABSORBE FICHA TÉCNICA COMPLETA + I+D)
+// EXTRACTOR DE PDF CATEGORIZADO (SUB-RECETAS + ANEXO TÉCNICO / I+D)
 // ============================================================================
 const extraerLineasDePDF = async (file) => {
   await asegurarPDFJS();
@@ -336,12 +336,13 @@ const parsearFichaTecnicaPDF = (lineas, nombreArchivo = '') => {
   }
 
   let partida = 'POSTRES';
-  let tipo = '';
-  const alergenosDetectados = [];
-
   if (idxPartidaHeader !== -1 && lineas[idxPartidaHeader + 1]) {
     const valRow = lineas[idxPartidaHeader + 1];
-    const partesMeta = ["POSTRES", "PASTELERÍA", "PASTELERIA", "CUARTO FRÍO", "CUARTO FRIO", "CUARTO CALIENTE", "COCINA CALIENTE", "COCINA FRÍA", "PRODUCCIÓN", "PRODUCCION", "PANADERÍA"];
+    const partesMeta = [
+      "POSTRES", "PASTELERÍA", "PASTELERIA", "CUARTO FRÍO", "CUARTO FRIO",
+      "CUARTO CALIENTE", "COCINA CALIENTE", "COCINA FRÍA", "PRODUCCIÓN",
+      "PRODUCCION", "PANADERÍA", "PANADERIA", "SALSERÍA", "SALSERIA", "BARRA", "EVENTOS"
+    ];
     const encontrada = partesMeta.find(pm => valRow.toUpperCase().includes(pm));
     if (encontrada) partida = encontrada;
   }
@@ -350,6 +351,7 @@ const parsearFichaTecnicaPDF = (lineas, nombreArchivo = '') => {
     ? window.alergenosConfig
     : ["Gluten", "Crustáceos", "Huevos", "Pescado", "Cacahuetes", "Soja", "Lácteos", "Frutos de cáscara", "Apio", "Mostaza", "Sésamo", "Sulfitos", "Altramuces", "Moluscos"];
 
+  const alergenosDetectados = [];
   catalogoAlergenos.forEach(al => {
     const limpio = al.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
     const regexAl = new RegExp(`\\b(${al}|${limpio})\\b`, 'i');
@@ -358,13 +360,18 @@ const parsearFichaTecnicaPDF = (lineas, nombreArchivo = '') => {
 
   const matchServicio = textoCompleto.match(/(-?\d+\s*°?\s*C\s*\/?\s*PASE\s*-?\d+\s*°?\s*C)/i);
   const matchTipo = textoCompleto.match(/(HELADO\s+PACOJET|SORBETE|GANACHE|EMULSI[OÓ]N|GEL|BIZCOCHO|MOUSSE|SALSA|BASE)[^\n]*/i);
-  const baseTipo = matchTipo ? matchTipo[0].slice(0, 45).trim() : '';
-  tipo = [baseTipo, matchServicio ? matchServicio[1].replace(/\s+/g, ' ').trim() : ''].filter(Boolean).join(' · ');
+  const tipo = [
+    matchTipo ? matchTipo[0].slice(0, 45).trim() : '',
+    matchServicio ? matchServicio[1].replace(/\s+/g, ' ').trim() : ''
+  ].filter(Boolean).join(' · ');
 
   const regexEncabezadoBloque = /^(?:(.+?)\s+)?RENDIMIENTO\s*:\s*([\d.,]+)\s*(GR|G|KG|ML|L|LT|PAX|PZ|PORCI[OÓ]N|UNID\w*)?/i;
   const regexIngredienteLinea = /^([\d]+(?:[.,]\d+)?)\s*(GR|G|KG|ML|L|LT|PAX|PZ|CDA|CDTA|PIZCA|MANOJO|PORCI[OÓ]N)\b\s*(.+)$/i;
   const regexIngredienteInvertido = /^(.+?)\s+([\d]+(?:[.,]\d+)?)\s*(GR|G|KG|ML|L|LT|PAX|PZ|CDA|CDTA|PIZCA|MANOJO|PORCI[OÓ]N)$/i;
   const regexIgnorarPie = /^(DOCUMENTO\s+T[EÉ]CNICO|TECH\s+BY|V\d+\.\d+|P[AÁ]GINA\s+\d+|PAGE\s+\d+\s+OF)/i;
+
+  const esLineaAnexoID = (lin) =>
+    /(1\.\s*PAR[ÁA]METROS|2\.\s*RENDIMIENTO\s+DE\s+C[ÁA]MARA|3\.\s*MATRIZ\s+F[ÍI]SICO|ANEXO\s+T[ÉE]CNICO|PODER\s+ANTICONGELANTE|PODER\s+EDULCORANTE|REFRACT[ÓO]METRO|ESCALADO\s+POR\s+VASOS|MERMA\s+REAL|PESO\s+BRUTO|MATRIZ\s+F[ÍI]SICO)/i.test(lin);
 
   const indicesBloques = [];
   for (let i = 0; i < lineas.length; i++) {
@@ -384,6 +391,7 @@ const parsearFichaTecnicaPDF = (lineas, nombreArchivo = '') => {
   }
 
   const bloques = [];
+  const lineasAnexoID = [];
 
   if (indicesBloques.length > 0) {
     for (let b = 0; b < indicesBloques.length; b++) {
@@ -400,6 +408,11 @@ const parsearFichaTecnicaPDF = (lineas, nombreArchivo = '') => {
         if (!lin || regexIgnorarPie.test(lin)) continue;
         if (b + 1 < indicesBloques.length && k === seg.length - 1 && lin === indicesBloques[b + 1].nombre) continue;
 
+        if (esLineaAnexoID(lin)) {
+          if (!lineasAnexoID.includes(lin)) lineasAnexoID.push(lin);
+          continue;
+        }
+
         if (/PESO\s+ESTIMADO/i.test(lin)) {
           enProcedimiento = true;
           continue;
@@ -415,7 +428,7 @@ const parsearFichaTecnicaPDF = (lineas, nombreArchivo = '') => {
           if (!/PESO\s+ESTIMADO/i.test(nomIng)) {
             ingredientes.push({ nombre: nomIng, cantidad: cant, unidad: uni });
           }
-        } else if (!enProcedimiento && ingredientes.length > 0 && lin.length < 60 && !/[.;:]/.test(lin)) {
+        } else if (!enProcedimiento && ingredientes.length > 0 && lin.length < 55 && !/[.;:]/.test(lin)) {
           const ultimo = ingredientes[ingredientes.length - 1];
           ultimo.nombre = `${ultimo.nombre} (${lin})`;
         } else {
@@ -432,52 +445,37 @@ const parsearFichaTecnicaPDF = (lineas, nombreArchivo = '') => {
         procedimiento: lineasProc.join(' ').replace(/\s+/g, ' ').trim()
       });
     }
-  } else {
-    const ingredientes = [];
-    const lineasProc = [];
-    for (const lin of lineas) {
-      if (regexIgnorarPie.test(lin)) continue;
-      const mIng = lin.match(regexIngredienteLinea);
-      if (mIng && !/PESO\s+ESTIMADO/i.test(mIng[3])) {
-        ingredientes.push({
-          nombre: mIng[3].trim(),
-          cantidad: parseFloat(mIng[1].replace(',', '.')) || 0,
-          unidad: window.sanitizarUnidad(mIng[2])
-        });
-      } else if (lin.length > 20) {
-        lineasProc.push(lin);
-      }
+  }
+
+  const inicioResto = indicesBloques.length > 0 ? indicesBloques[indicesBloques.length - 1].index + 1 : 0;
+  for (let i = inicioResto; i < lineas.length; i++) {
+    const lin = lineas[i].trim();
+    if (!lin || regexIgnorarPie.test(lin)) continue;
+    if (
+      esLineaAnexoID(lin) ||
+      /(PAC|POD|°BX|PH\b|CADUCIDAD|ENVASE|MANTECADORA|ENCAPSULADO|S[ÓO]LIDOS|MG\b)/i.test(lin)
+    ) {
+      if (!lineasAnexoID.includes(lin)) lineasAnexoID.push(lin);
     }
+  }
+
+  if (lineasAnexoID.length > 0) {
     bloques.push({
-      nombre: nombreReceta ? nombreReceta.toUpperCase() : 'PREPARACIÓN GENERAL',
-      rendimiento: 1000,
-      unidad: 'Gr',
-      ingredientes,
-      procedimiento: lineasProc.join('\n')
+      nombre: "ANEXO TÉCNICO Y AUDITORÍA I+D",
+      rendimiento: 1,
+      unidad: "Pz",
+      ingredientes: [],
+      procedimiento: lineasAnexoID.join('\n')
     });
   }
 
-  // Absorber anexo técnico, parámetros PAC/POD, mermas, caducidad y notas de I+D
-  const lineasExtra = lineas.filter(l => {
-    if (!l || regexIgnorarPie.test(l)) return false;
-    return /(PAC|POD|MG\b|S[ÓO]LIDOS|REFRACT[ÓO]METRO|°BX|PH\b|MERMA|PESO\s+BRUTO|PESO\s+NETO|CADUCIDAD|ENVASE|MANTECADORA|ENCAPSULADO|ANEXO\s+T[ÉE]CNICO|MATRIZ\s+F[ÍI]SICO|PAR[ÁA]METRO\s+T[ÉE]CNICO)/i.test(l);
-  });
-
-  if (lineasExtra.length > 0 && bloques.length > 0) {
-    const resumenAnexo = lineasExtra.join('\n').trim();
-    const ultimo = bloques[bloques.length - 1];
-    if (!ultimo.procedimiento.includes(resumenAnexo.slice(0, 60))) {
-      ultimo.procedimiento = `${ultimo.procedimiento}\n\n--- ANEXO TÉCNICO E I+D ---\n${resumenAnexo}`.trim();
-    }
-  }
-
-  const ultimoBloque = bloques[bloques.length - 1] || { rendimiento: 1000, unidad: 'Gr' };
-  if (!nombreReceta && ultimoBloque.nombre) nombreReceta = ultimoBloque.nombre;
+  const bloquePrincipal = bloques.find(b => b.nombre !== "ANEXO TÉCNICO Y AUDITORÍA I+D") || bloques[0] || { rendimiento: 1000, unidad: 'Gr' };
+  if (!nombreReceta && bloquePrincipal.nombre) nombreReceta = bloquePrincipal.nombre;
 
   return {
     nombre: nombreReceta || 'Receta Importada PDF',
-    rendimiento_base: ultimoBloque.rendimiento || 1000,
-    unidad_base: ultimoBloque.unidad || 'Gr',
+    rendimiento_base: bloquePrincipal.rendimiento || 1000,
+    unidad_base: bloquePrincipal.unidad || 'Gr',
     sucursal: 'Le Chique',
     partida,
     tipo,
@@ -1130,6 +1128,7 @@ window.renderizarBloquesVisor = (paxDeseado) => {
     const factorBloque = rendCalculado / rendBloqueOriginal;
     const rendInputVal = Number(rendCalculado.toFixed(3));
     const rendFormat = window.formatearCantidadInteligente(rendCalculado, bloque.unidad);
+    const tieneIngredientes = Array.isArray(bloque.ingredientes) && bloque.ingredientes.length > 0;
 
     let sumaTotal = 0;
     let liq = 0;
@@ -1151,23 +1150,36 @@ window.renderizarBloquesVisor = (paxDeseado) => {
     const totFmt = window.formatearCantidadInteligente(sumaTotal, (liq > sol) ? 'ml' : 'gr');
     tablaIng += `<tr class="border-t-2 border-zinc-300 bg-zinc-50/50 break-inside-avoid"><td class="py-1.5 text-rose-900 tabular-nums font-bold text-xs w-[35%] align-top">${totFmt.cantidad} <span class="text-[9px] text-rose-900/60 uppercase">${totFmt.unidad}</span></td><td class="py-1.5 text-zinc-900 uppercase tracking-widest text-[9px] font-black w-[65%] align-top">PESO ESTIMADO</td></tr>`;
 
+    const controlesEncabezado = tieneIngredientes
+      ? `
+        <div class="ocultar-en-pdf flex items-center gap-2 bg-white px-2.5 py-1.5 rounded-sm border border-zinc-300 shadow-sm">
+          <label class="text-[9px] uppercase tracking-widest text-rose-900 font-bold">Preparar:</label>
+          <input type="number" value="${rendInputVal}" step="any" onchange="modificarRendimientoBloque(${index}, this.value)" class="w-16 p-1 text-sm text-center border-b-2 border-zinc-200 font-black tabular-nums text-zinc-800 outline-none focus:border-rose-900 transition bg-transparent">
+          <span class="text-[9px] uppercase tracking-widest text-zinc-500 font-bold">${window.sanitizarUnidad(bloque.unidad)}</span>
+        </div>
+        <div class="solo-pdf text-[10px] font-black text-rose-900 uppercase tracking-widest hidden">
+          Rendimiento: ${rendFormat.cantidad} ${rendFormat.unidad}
+        </div>`
+      : `<span class="text-[9px] font-bold text-zinc-400 uppercase tracking-widest">Ficha Técnica / I+D</span>`;
+
+    const cuerpoBloque = tieneIngredientes
+      ? `
+        <div class="bloque-cols-pdf flex flex-col md:flex-row p-4 gap-6">
+          <div class="col-ing-pdf md:w-[45%]"><table class="w-full text-left table-fixed"><tbody>${tablaIng}</tbody></table></div>
+          <div class="col-proc-pdf md:w-[55%] bg-zinc-50/50 p-4 rounded-sm border border-zinc-100 text-xs text-zinc-700 whitespace-pre-wrap leading-relaxed shadow-inner">${bloque.procedimiento || ''}</div>
+        </div>`
+      : `
+        <div class="p-4">
+          <div class="bg-zinc-50/70 p-4 rounded-sm border border-zinc-200 text-xs text-zinc-700 whitespace-pre-wrap leading-relaxed">${bloque.procedimiento || ''}</div>
+        </div>`;
+
     contenedor.innerHTML += `
       <div class="mb-6 break-inside-avoid border border-zinc-200 bg-white rounded-sm shadow-sm overflow-hidden">
         <div class="flex flex-wrap justify-between items-center bg-zinc-50 border-b border-zinc-200 px-4 py-3 gap-2">
           <h3 class="text-zinc-900 text-xs font-black uppercase tracking-widest flex-1">${bloque.nombre}</h3>
-          <div class="ocultar-en-pdf flex items-center gap-2 bg-white px-2.5 py-1.5 rounded-sm border border-zinc-300 shadow-sm">
-            <label class="text-[9px] uppercase tracking-widest text-rose-900 font-bold">Preparar:</label>
-            <input type="number" value="${rendInputVal}" step="any" onchange="modificarRendimientoBloque(${index}, this.value)" class="w-16 p-1 text-sm text-center border-b-2 border-zinc-200 font-black tabular-nums text-zinc-800 outline-none focus:border-rose-900 transition bg-transparent">
-            <span class="text-[9px] uppercase tracking-widest text-zinc-500 font-bold">${window.sanitizarUnidad(bloque.unidad)}</span>
-          </div>
-          <div class="solo-pdf text-[10px] font-black text-rose-900 uppercase tracking-widest hidden">
-            Rendimiento: ${rendFormat.cantidad} ${rendFormat.unidad}
-          </div>
+          ${controlesEncabezado}
         </div>
-        <div class="bloque-cols-pdf flex flex-col md:flex-row p-4 gap-6">
-          <div class="col-ing-pdf md:w-[45%]"><table class="w-full text-left table-fixed"><tbody>${tablaIng}</tbody></table></div>
-          <div class="col-proc-pdf md:w-[55%] bg-zinc-50/50 p-4 rounded-sm border border-zinc-100 text-xs text-zinc-700 whitespace-pre-wrap leading-relaxed shadow-inner">${bloque.procedimiento || ''}</div>
-        </div>
+        ${cuerpoBloque}
       </div>`;
   });
 };
