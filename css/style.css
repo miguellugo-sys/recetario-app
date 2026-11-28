@@ -80,7 +80,6 @@ tr {
   break-inside: avoid;
 }
 
-/* MOTOR NATIVO DE PDF: SIN RECORTES, MULTIPÁGINA Y SIN ENCABEZADOS DEL NAVEGADOR */
 @media print {
   @page {
     size: letter portrait;
@@ -96,7 +95,6 @@ tr {
     print-color-adjust: exact !important;
   }
 
-  /* Ocultar barra superior, pestañas, controles, correo de auditoría y cajas interactivas */
   #vista-login,
   #modal-importar,
   #controles-impresion,
@@ -105,15 +103,12 @@ tr {
   #vista-admin,
   #auditoria-box,
   #rendimiento-global-box,
-  #app-principal > div:nth-child(1),
-  #app-principal > div:nth-child(2),
   #topbar,
   #tabs-navegacion,
   .ocultar-en-pdf {
     display: none !important;
   }
 
-  /* Liberar contenedores para que no recorten ni bloqueen una segunda hoja */
   .max-w-5xl,
   #app-principal,
   #vista-visor,
@@ -131,7 +126,6 @@ tr {
     display: block !important;
   }
 
-  /* Mantener ingredientes a la izquierda y procedimiento a la derecha en tamaño Carta */
   .bloque-cols-pdf {
     display: flex !important;
     flex-direction: row !important;
