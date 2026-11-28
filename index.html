@@ -8,23 +8,24 @@
   <meta name="theme-color" content="#18181b">
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
-  
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Playfair+Display:ital,wght@0,400;0,600;0,700;0,900;1,400&display=swap" rel="stylesheet">
-  
+
   <link rel="stylesheet" href="./css/style.css">
 
-  <!-- Respaldo inmediato para botones de Acceso antes de que cargue el módulo JS -->
+  <!-- Cola de respaldo si el usuario da clic antes de terminar de cargar el módulo -->
   <script>
     window._colaAcciones = [];
     ['iniciarSesion', 'registrarCuenta', 'cerrarSesion', 'toggleRegistro'].forEach(fn => {
       if (!window[fn]) {
         window[fn] = function(...args) {
-          window._colaAcciones.push({ fn, args, tiempo: Date.now() });
+          window._colaAcciones.push({ fn, args });
           const err = document.getElementById('login-error');
           if (err && fn === 'iniciarSesion') {
-            err.innerText = "⏳ Cargando módulo de seguridad... intenta de nuevo en 1 segundo.";
+            err.innerText = "⏳ Conectando con Firebase... espera 1 segundo y toca de nuevo.";
             err.className = "text-zinc-600 text-xs text-center mt-4 font-bold";
           }
         };
@@ -35,7 +36,7 @@
 <body class="p-2 md:p-6 text-zinc-800">
 
   <div class="max-w-5xl mx-auto bg-white rounded-sm shadow-xl border border-zinc-200 overflow-hidden min-h-[60vh] relative">
-    
+
     <!-- MODAL IMPORTAR BASE -->
     <div id="modal-importar" class="absolute inset-0 bg-zinc-900/80 hidden flex items-center justify-center z-50 backdrop-blur-sm">
       <div class="bg-white p-8 rounded-sm shadow-2xl w-full max-w-lg border border-zinc-200">
@@ -44,8 +45,8 @@
         <label class="block text-[10px] font-bold text-zinc-500 uppercase tracking-wider mb-2">Selecciona una receta</label>
         <select id="selector-importar-base" class="w-full p-3 border border-zinc-300 rounded-sm focus:ring-1 focus:ring-rose-900 outline-none text-sm font-medium bg-zinc-50 mb-8"></select>
         <div class="flex justify-end gap-4">
-          <button onclick="cerrarModalImportar()" class="px-6 py-2.5 border border-zinc-300 text-zinc-600 rounded-sm text-[10px] tracking-widest font-bold uppercase hover:bg-zinc-50 transition">Cancelar</button>
-          <button onclick="confirmarImportacionBase()" class="px-6 py-2.5 bg-zinc-900 text-white rounded-sm text-[10px] tracking-widest font-bold uppercase hover:bg-black transition shadow-md">Clonar Bloques</button>
+          <button type="button" onclick="cerrarModalImportar()" class="px-6 py-2.5 border border-zinc-300 text-zinc-600 rounded-sm text-[10px] tracking-widest font-bold uppercase hover:bg-zinc-50 transition">Cancelar</button>
+          <button type="button" onclick="confirmarImportacionBase()" class="px-6 py-2.5 bg-zinc-900 text-white rounded-sm text-[10px] tracking-widest font-bold uppercase hover:bg-black transition shadow-md">Clonar Bloques</button>
         </div>
       </div>
     </div>
@@ -56,7 +57,7 @@
       <div class="w-full max-w-sm border border-zinc-200 p-8 rounded-sm bg-zinc-50 shadow-sm relative">
         <h2 id="login-title" class="font-serif text-2xl font-black text-zinc-900 mb-2 text-center uppercase tracking-widest">Acceso Restringido</h2>
         <p id="login-subtitle" class="text-[10px] text-center text-zinc-500 mb-6 uppercase tracking-wider font-bold">Inicia sesión con tu cuenta corporativa</p>
-        
+
         <div id="box-campos-registro" class="hidden mb-4">
           <input type="text" id="reg-nombre" placeholder="Nombre completo" class="w-full mb-4 p-3 border border-zinc-300 rounded-sm outline-none text-sm focus:border-rose-900">
           <div class="flex gap-4">
@@ -67,9 +68,9 @@
 
         <input type="email" id="login-email" placeholder="Correo electrónico" class="w-full mb-4 p-3 border border-zinc-300 rounded-sm outline-none text-sm focus:border-rose-900">
         <input type="password" id="login-password" placeholder="Contraseña" class="w-full mb-6 p-3 border border-zinc-300 rounded-sm outline-none text-sm focus:border-rose-900" onkeypress="if(event.key === 'Enter') iniciarSesion()">
-        
+
         <div id="box-btn-iniciar">
-          <button id="btn-iniciar-sesion" onclick="iniciarSesion()" class="w-full bg-zinc-900 hover:bg-black text-white font-bold py-3 rounded-sm text-xs uppercase tracking-widest transition shadow-md">Iniciar Sesión</button>
+          <button type="button" id="btn-iniciar-sesion" onclick="iniciarSesion()" class="w-full bg-zinc-900 hover:bg-black text-white font-bold py-3 rounded-sm text-xs uppercase tracking-widest transition shadow-md">Iniciar Sesión</button>
           <p class="text-center text-xs mt-4 text-zinc-500">¿Eres nuevo empleado? <button type="button" onclick="toggleRegistro(true)" class="text-rose-900 font-bold hover:underline">Crear cuenta</button></p>
         </div>
 
@@ -84,7 +85,7 @@
 
     <!-- APP PRINCIPAL -->
     <div id="app-principal" class="hidden">
-      
+
       <!-- TOPBAR -->
       <div id="topbar" class="bg-zinc-900 text-white px-6 py-2 flex justify-between items-center text-[10px] tracking-widest uppercase font-semibold">
         <div class="flex flex-wrap items-center gap-4">
@@ -92,15 +93,15 @@
           <span class="border-l border-zinc-700 pl-4 text-zinc-400">CECO: <span id="user-ceco-display" class="text-white font-bold"></span></span>
           <span class="border-l border-zinc-700 pl-4 text-zinc-400">Rol: <span id="user-role-display" class="text-white font-bold"></span></span>
         </div>
-        <button onclick="cerrarSesion()" class="hover:text-rose-300 transition flex items-center gap-1 font-bold">Salir ⎋</button>
+        <button type="button" onclick="cerrarSesion()" class="hover:text-rose-300 transition flex items-center gap-1 font-bold">Salir ⎋</button>
       </div>
 
       <!-- TABS -->
       <div id="tabs-navegacion" class="flex border-b border-zinc-200 text-sm">
-        <button id="tab-visor" onclick="cambiarPestaña('visor')" class="flex-1 py-4 text-center tab-active transition uppercase tracking-wide text-xs">📖 Visor y PDF</button>
-        <button id="tab-lista" onclick="cambiarPestaña('lista')" class="flex-1 py-4 text-center tab-inactive transition uppercase tracking-wide text-xs">📋 Mis Recetas</button>
-        <button id="tab-editor" onclick="cambiarPestaña('editor')" class="flex-1 py-4 text-center tab-inactive transition uppercase tracking-wide text-xs hidden">✏️ Editor</button>
-        <button id="tab-admin" onclick="cambiarPestaña('admin')" class="flex-1 py-4 text-center tab-inactive transition uppercase tracking-wide text-xs hidden bg-zinc-100 text-rose-900 font-black">⚙️ Panel Admin</button>
+        <button type="button" id="tab-visor" onclick="cambiarPestaña('visor')" class="flex-1 py-4 text-center tab-active transition uppercase tracking-wide text-xs">📖 Visor y PDF</button>
+        <button type="button" id="tab-lista" onclick="cambiarPestaña('lista')" class="flex-1 py-4 text-center tab-inactive transition uppercase tracking-wide text-xs">📋 Mis Recetas</button>
+        <button type="button" id="tab-editor" onclick="cambiarPestaña('editor')" class="flex-1 py-4 text-center tab-inactive transition uppercase tracking-wide text-xs hidden">✏️ Editor</button>
+        <button type="button" id="tab-admin" onclick="cambiarPestaña('admin')" class="flex-1 py-4 text-center tab-inactive transition uppercase tracking-wide text-xs hidden bg-zinc-100 text-rose-900 font-black">⚙️ Panel Admin</button>
       </div>
 
       <!-- PESTAÑA VISOR -->
@@ -142,7 +143,7 @@
             <input type="text" id="display-unidad-input" readonly class="w-full p-2.5 border border-zinc-200 bg-zinc-100 rounded-sm outline-none text-zinc-400 text-center text-sm uppercase font-bold">
           </div>
           <div>
-            <button onclick="descargarPDF()" class="bg-zinc-900 hover:bg-zinc-800 text-white text-[10px] uppercase tracking-widest font-bold py-3.5 px-6 rounded-sm shadow transition flex items-center gap-2">🖨 Crear PDF</button>
+            <button type="button" onclick="descargarPDF()" class="bg-zinc-900 hover:bg-zinc-800 text-white text-[10px] uppercase tracking-widest font-bold py-3.5 px-6 rounded-sm shadow transition flex items-center gap-2">🖨 Crear PDF</button>
           </div>
         </div>
 
@@ -152,7 +153,6 @@
             <div class="text-center flex-1 px-4">
               <div class="mb-1"><span id="visor-ceco" class="pill pill-ceco hidden">---</span></div>
               <h1 id="titulo-receta" class="font-serif text-2xl font-black text-zinc-900 uppercase tracking-widest leading-tight">SELECCIONA UNA RECETA</h1>
-              
               <p id="rendimiento-global-box" class="text-[10px] font-bold mt-2 text-zinc-500 tracking-widest uppercase">
                 Rendimiento: <span id="display-pax" class="text-rose-900 text-xs">0</span> <span id="display-unidad" class="text-rose-900 text-xs">Kg</span>
               </p>
@@ -188,11 +188,11 @@
 
             <div id="contenedor-bloques-visor" class="space-y-6"></div>
           </div>
-          
+
           <div class="mt-8 pt-4 border-t border-zinc-200 flex justify-between items-center text-[8px] text-zinc-400 uppercase tracking-widest font-semibold break-inside-avoid">
             <p>Documento técnico confidencial</p>
             <div class="flex items-center gap-3">
-              <span class="bg-zinc-100 text-zinc-500 px-1.5 py-0.5 rounded-sm border border-zinc-200 font-bold shadow-sm">v1.0</span>
+              <span class="bg-zinc-100 text-zinc-500 px-1.5 py-0.5 rounded-sm border border-zinc-200 font-bold shadow-sm">v1.1</span>
               <div class="flex items-center gap-1.5 border-l border-zinc-300 pl-3">
                 <span>Tech by:</span>
                 <img src="./assets/mi_logo.png" alt="Mi Logo" class="h-5 object-contain grayscale opacity-70" onerror="this.src='https://placehold.co/35x35?text=Logo'">
@@ -210,12 +210,12 @@
             <div class="flex flex-wrap w-full md:w-auto items-center gap-3">
               <div id="box-importar-lista" class="hidden">
                 <input type="file" id="input-cargar-recetas-lista" accept=".pdf,.json" multiple class="hidden" onchange="procesarArchivoReceta(event)">
-                <button onclick="document.getElementById('input-cargar-recetas-lista').click()" class="bg-rose-900 hover:bg-rose-950 text-white px-4 py-2.5 rounded-sm text-[10px] uppercase tracking-widest font-bold whitespace-nowrap transition shadow-sm flex items-center gap-2">
+                <button type="button" onclick="document.getElementById('input-cargar-recetas-lista').click()" class="bg-rose-900 hover:bg-rose-950 text-white px-4 py-2.5 rounded-sm text-[10px] uppercase tracking-widest font-bold whitespace-nowrap transition shadow-sm flex items-center gap-2">
                   <span>📄 Subir PDF</span>
                 </button>
               </div>
               <input type="text" id="input-buscador" onkeyup="filtrarRecetas()" placeholder="🔍 Buscar receta..." class="flex-1 md:w-64 p-2.5 border border-zinc-300 rounded-sm outline-none text-sm focus:border-rose-900 bg-zinc-50">
-              <button id="btn-backup" onclick="descargarBackup()" class="hidden bg-zinc-800 hover:bg-black text-white px-4 py-2.5 rounded-sm text-[10px] uppercase tracking-widest font-bold whitespace-nowrap transition shadow-sm">💾 Backup</button>
+              <button type="button" id="btn-backup" onclick="descargarBackup()" class="hidden bg-zinc-800 hover:bg-black text-white px-4 py-2.5 rounded-sm text-[10px] uppercase tracking-widest font-bold whitespace-nowrap transition shadow-sm">💾 Backup</button>
             </div>
           </div>
 
@@ -247,7 +247,7 @@
           </div>
           <div class="flex items-center gap-2">
             <input type="file" id="input-importar-json" accept=".json,.pdf" class="hidden" onchange="procesarArchivoReceta(event)">
-            <button onclick="document.getElementById('input-importar-json').click()" class="bg-zinc-900 hover:bg-black text-white px-4 py-2 rounded-sm font-bold text-[10px] uppercase tracking-widest transition shadow-sm">
+            <button type="button" onclick="document.getElementById('input-importar-json').click()" class="bg-zinc-900 hover:bg-black text-white px-4 py-2 rounded-sm font-bold text-[10px] uppercase tracking-widest transition shadow-sm">
               📥 Cargar Archivo
             </button>
             <select id="selector-editor" onchange="cargarEnEditor()" class="p-2 border border-zinc-300 rounded-sm font-bold outline-none bg-white text-[10px] uppercase tracking-widest">
@@ -312,8 +312,8 @@
           <div class="flex justify-between items-center mb-4 pl-1">
             <h3 class="text-[10px] font-bold text-zinc-400 uppercase tracking-widest">3. Sub-Recetas (Mise en Place)</h3>
             <div class="flex gap-3">
-              <button onclick="abrirModalImportarBase()" class="bg-zinc-800 hover:bg-black text-white text-[10px] uppercase tracking-widest font-bold py-1.5 px-4 rounded-sm transition shadow-sm">⬇ Importar Base</button>
-              <button onclick="agregarBloqueSubreceta()" class="bg-zinc-100 hover:bg-zinc-200 border border-zinc-300 text-zinc-700 text-[10px] uppercase tracking-widest font-bold py-1.5 px-4 rounded-sm transition">+ Añadir Sub-Receta</button>
+              <button type="button" onclick="abrirModalImportarBase()" class="bg-zinc-800 hover:bg-black text-white text-[10px] uppercase tracking-widest font-bold py-1.5 px-4 rounded-sm transition shadow-sm">⬇ Importar Base</button>
+              <button type="button" onclick="agregarBloqueSubreceta()" class="bg-zinc-100 hover:bg-zinc-200 border border-zinc-300 text-zinc-700 text-[10px] uppercase tracking-widest font-bold py-1.5 px-4 rounded-sm transition">+ Añadir Sub-Receta</button>
             </div>
           </div>
           <div id="contenedor-bloques-editor" class="space-y-5"></div>
@@ -322,8 +322,8 @@
         <div class="flex items-center justify-end gap-4 border-t border-zinc-300 pt-6 mt-8">
           <span id="mensaje-estado" class="text-sm font-bold"></span>
           <div id="loader-guardar" class="loader"></div>
-          <button onclick="limpiarEditor()" class="bg-white border border-zinc-300 hover:bg-zinc-50 text-zinc-600 text-xs tracking-wider uppercase font-bold py-2.5 px-6 rounded-sm transition">Limpiar Editor</button>
-          <button onclick="guardarReceta()" class="bg-rose-900 hover:bg-rose-800 text-white text-xs tracking-wider uppercase font-bold py-2.5 px-8 rounded-sm shadow-md transition">💾 Guardar Receta</button>
+          <button type="button" onclick="limpiarEditor()" class="bg-white border border-zinc-300 hover:bg-zinc-50 text-zinc-600 text-xs tracking-wider uppercase font-bold py-2.5 px-6 rounded-sm transition">Limpiar Editor</button>
+          <button type="button" onclick="guardarReceta()" class="bg-rose-900 hover:bg-rose-800 text-white text-xs tracking-wider uppercase font-bold py-2.5 px-8 rounded-sm shadow-md transition">💾 Guardar Receta</button>
         </div>
       </div>
 
@@ -346,7 +346,7 @@
               <h3 class="text-[10px] font-bold text-rose-900 uppercase tracking-widest mb-4">Gestor de Sucursales</h3>
               <div class="flex gap-2 mb-4">
                 <input type="text" id="admin-new-sucursal" placeholder="Ej: Eventos" class="flex-1 p-2 border border-zinc-300 rounded-sm text-sm outline-none">
-                <button onclick="adminGuardarSucursal()" class="bg-zinc-900 text-white px-4 text-xs font-bold uppercase rounded-sm hover:bg-black transition">Añadir</button>
+                <button type="button" onclick="adminGuardarSucursal()" class="bg-zinc-900 text-white px-4 text-xs font-bold uppercase rounded-sm hover:bg-black transition">Añadir</button>
               </div>
               <ul id="lista-sucursales-admin" class="space-y-2"></ul>
             </div>
@@ -354,7 +354,7 @@
               <h3 class="text-[10px] font-bold text-rose-900 uppercase tracking-widest mb-4">Gestor de Alérgenos</h3>
               <div class="flex gap-2 mb-4">
                 <input type="text" id="admin-new-alergeno" placeholder="Ej: Ajo" class="flex-1 p-2 border border-zinc-300 rounded-sm text-sm outline-none">
-                <button onclick="adminGuardarAlergeno()" class="bg-zinc-900 text-white px-4 text-xs font-bold uppercase rounded-sm hover:bg-black transition">Añadir</button>
+                <button type="button" onclick="adminGuardarAlergeno()" class="bg-zinc-900 text-white px-4 text-xs font-bold uppercase rounded-sm hover:bg-black transition">Añadir</button>
               </div>
               <ul id="lista-alergenos-admin" class="space-y-2 max-h-60 overflow-y-auto"></ul>
             </div>
